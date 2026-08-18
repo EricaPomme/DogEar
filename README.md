@@ -63,12 +63,18 @@ Raw JSON files, compressed clipboard data, and decompressed clipboard JSON are e
 
 ### Manually edit a file export
 
-After manually changing the `domains` value in a JSON file export, recompute `checksum` before importing it. DogEar hashes the UTF-8 bytes of the compact JSON serialization of `domains`, with its top-level host keys sorted lexicographically. Entry property order remains as written in the JSON.
+After manually changing the `domains` value in a JSON file export, recompute `checksum` before importing it. DogEar hashes the UTF-8 bytes of the compact JSON serialization of `domains`, with its top-level host keys sorted lexicographically. Entry property order remains as written in the JSON. Adjust `file` to match the path to the file you're updating.
 
-This dependency-free Node command updates the checksum and rewrites the file:
+In Bash, use `jq` and `sha256sum`:
+
+```bash
+file=./DogEar_Export_2026-08-18_14-00-00.json; domains=$(jq -c '.domains | to_entries | sort_by(.key) | from_entries' "$file"); checksum=$(printf '%s' "$domains" | sha256sum | cut -d' ' -f1); jq --arg checksum "$checksum" '.checksum = $checksum' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+```
+
+In PowerShell 7 or later, use built-in cmdlets and .NET:
 
 ```powershell
-node -e "const fs=require('fs'),crypto=require('crypto');const path=process.argv[1];const data=JSON.parse(fs.readFileSync(path,'utf8'));const domains=Object.fromEntries(Object.keys(data.domains).sort().map((host)=>[host,data.domains[host]]));data.checksum=crypto.createHash('sha256').update(JSON.stringify(domains),'utf8').digest('hex');fs.writeFileSync(path,JSON.stringify(data,null,2)+'\n','utf8');" .\DogEar_Export_2026-08-18_14-00-00.json
+$file = '.\DogEar_Export_2026-08-18_14-00-00.json'; $data = Get-Content -Raw $file | ConvertFrom-Json -AsHashtable; $domains = [ordered]@{}; $data.domains.Keys | Sort-Object | ForEach-Object { $domains[$_] = $data.domains[$_] }; $compact = $domains | ConvertTo-Json -Compress -Depth 10; $data.checksum = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($compact))).ToLowerInvariant(); $data | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8NoBOM $file
 ```
 
 ## Browser compatibility
