@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DogEar: Options</title>
+    <link rel="stylesheet" href="options.css" />
+</head>
+
+<body>
+    <h1><span class="h1-text">DogEar Configuration</span><img src="../icons/icon128.png" alt="DogEar" class="logo"></h1>
+    <p class="hint">Add exact hostnames to track. Only root visits redirect.</p>
+
+    <h2>Sites</h2>
+    <div class="table-scroll">
+        <table id="domains-table">
+            <thead>
+                <tr>
+                    <th scope="col" aria-sort="ascending"><button type="button" class="sort-btn"
+                            data-field="domain">Domain <span class="sort-indicator"></span></button></th>
+                    <th scope="col">Last URL</th>
+                    <th scope="col" aria-sort="none"><button type="button" class="sort-btn"
+                            data-field="updated">Last update <span class="sort-indicator"></span></button></th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="domains-body"></tbody>
+        </table>
+    </div>
+    <div class="toolbar">
+        <button id="add-row" type="button">+ Add domain</button>
+        <button id="save" type="button" class="primary">Save</button>
+        <button id="reset" type="button">Discard Changes</button>
+        <span id="status" role="status" aria-live="polite"></span>
+    </div>
+
+    <h2>Import</h2>
+    <div class="section-block">
+        <h3>Clipboard</h3>
+        <label for="import-text" class="field-label">DOGEAR1 export string</label>
+        <div class="toolbar">
+            <textarea id="import-text" placeholder="Paste DOGEAR1: export string here..."></textarea>
+        </div>
+        <div class="toolbar">
+            <button id="import-text-btn" type="button">Import</button>
+        </div>
+
+        <h3>File</h3>
+        <div class="toolbar">
+            <button id="import-file" type="button">Import from file</button>
+            <input id="import-file-input" class="file-input" type="file" accept=".json,application/json"
+                aria-label="DogEar JSON export file" />
+        </div>
+    </div>
+
+    <h2>Export</h2>
+    <div class="section-block">
+        <p class="hint">Exports contain saved state only. Save pending table edits first if they should be included.</p>
+        <h3>Clipboard</h3>
+        <div class="toolbar">
+            <button id="export" type="button">Generate and Copy to Clipboard</button>
+        </div>
+        <pre id="export-output" class="mono-box" aria-label="Export output"></pre>
+        <div class="toolbar">
+            <button id="copy-export" type="button">Copy to clipboard</button>
+        </div>
+
+        <h3>File</h3>
+        <div class="toolbar">
+            <button id="export-file" type="button">Export to file</button>
+        </div>
+
+        <details>
+            <summary><h3 class="details-h3">Export Details</h3></summary>
+            <p class="hint">
+                The clipboard export payload is a JSON object (version + SHA-256 checksum + domains map) serialised to
+                UTF-8, gzip-compressed, base64-encoded, and prefixed with <code>DOGEAR1:</code>.
+            </p>
+            <p class="hint">
+                On import the checksum is recomputed and verified before merging; mismatches are rejected.
+                Importing merges by host, keeping the entry with the most recent <code>updatedAt</code> timestamp.
+                Invalid entries are skipped and reported.
+            </p>
+            <p class="hint">
+                File export writes the raw JSON object directly, without compression or encoding.
+                File import reads that same JSON format and verifies the same checksum. Import input and decompressed
+                clipboard data are limited to 10 MiB.
+            </p>
+            <pre id="export-json" class="mono-box" aria-label="Raw JSON"></pre>
+        </details>
+    </div>
+
+    <script src="options.js" type="module"></script>
+</body>
+
+</html>

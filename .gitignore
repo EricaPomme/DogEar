@@ -1,0 +1,43 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor and IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# Dependency caches
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs
+dist/
+build/
+out/
+coverage/
+*.zip
+*.crx
+*.xpi
+*.pem
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Extension packaging artifacts
+web-ext-artifacts/
+artifacts/
+
+# Other
+.github/

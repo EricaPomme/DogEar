@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "DogEar",
+  "version": "1.0.0",
+  "description": "Remembers the last deep page you visited on each opted-in domain and returns you there from the root page.",
+  "permissions": ["storage", "tabs", "webNavigation", "contextMenus"],
+  "host_permissions": ["<all_urls>"],
+  "options_page": "src/options.html",
+  "action": {
+    "default_title": "DogEar"
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "scripts": ["src/background.js"],
+    "type": "module"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dogear@pomme.cafe",
+      "strict_min_version": "121.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
