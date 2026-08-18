@@ -30,16 +30,32 @@ let domainsLoadPromise = null;
 let mutationQueue = Promise.resolve();
 const redirectStates = new Map();
 
+/**
+ * Logs an error to the console under the DogEar namespace.
+ * @param {string} context - Human-readable description of where the error occurred.
+ * @param {unknown} error - The caught error value.
+ */
 function logError(context, error) {
   console.error(`DogEar: ${context}`, error);
 }
 
+/**
+ * Updates the in-memory domain cache, marks it as loaded, and increments the
+ * revision counter so in-flight loads can detect a superseding write.
+ * @param {Object} domains - Normalized null-prototype domain map to cache.
+ */
 function setDomainsCache(domains) {
   domainsCache = domains;
   domainsCacheLoaded = true;
   domainsCacheRevision += 1;
 }
 
+/**
+ * Returns the cached domain map if already loaded, otherwise initiates a
+ * single shared load from storage and returns the resulting promise. Any
+ * concurrent caller gets the same in-flight promise.
+ * @returns {Promise<Object>} Normalized null-prototype domain map.
+ */
 function ensureDomainsCache() {
   if (domainsCacheLoaded) return Promise.resolve(domainsCache);
   if (domainsLoadPromise) return domainsLoadPromise;
@@ -58,10 +74,22 @@ function ensureDomainsCache() {
   return domainsLoadPromise;
 }
 
+/**
+ * Returns true when `host` exists as an owned key in `domains`.
+ * @param {Object} domains - Null-prototype domain map.
+ * @param {string} host - Normalized hostname to look up.
+ * @returns {boolean}
+ */
 function hasDomain(domains, host) {
   return Object.hasOwn(domains, host);
 }
 
+/**
+ * Converts a null-prototype domain map to a plain serializable object,
+ * retaining only `lastUrl` and `updatedAt` per entry.
+ * @param {Object} domains - Null-prototype domain map.
+ * @returns {Object} Plain object safe for JSON serialization or messaging.
+ */
 function serializableDomains(domains) {
   return Object.fromEntries(
     Object.entries(domains).map(([host, entry]) => [
@@ -71,6 +99,16 @@ function serializableDomains(domains) {
   );
 }
 
+/**
+ * Serializes all domain mutations through a single sequential promise chain,
+ * preventing concurrent writes. Reads the latest stored domains, runs
+ * `mutator`, persists any changes, and updates the cache.
+ * @param {(domains: Object) => Promise<{ domains?: Object, changed: boolean, metadata?: Object }>} mutator
+ *   - Function that receives the current domains and returns a result
+ *     describing what changed.
+ * @returns {Promise<{ domains: Object } & Object>} Resolved domains plus any
+ *   metadata returned by the mutator.
+ */
 function enqueueDomainMutation(mutator) {
   const operation = mutationQueue.then(async () => {
     const current = await getDomains();
@@ -94,6 +132,11 @@ function enqueueDomainMutation(mutator) {
   return operation;
 }
 
+/**
+ * Returns true when `urlString` is a valid `http:` or `https:` URL.
+ * @param {string} urlString - URL string to test.
+ * @returns {boolean}
+ */
 function isHttpUrl(urlString) {
   try {
     const url = new URL(urlString);
@@ -103,20 +146,44 @@ function isHttpUrl(urlString) {
   }
 }
 
+/**
+ * Returns true when `urlString` is a bare root URL (pathname `/`, no query or
+ * hash). The caller is responsible for ensuring `urlString` is a valid URL.
+ * @param {string} urlString - URL string to test.
+ * @returns {boolean}
+ */
 function isRootUrl(urlString) {
   const url = new URL(urlString);
   return url.pathname === "/" && url.search === "" && url.hash === "";
 }
 
+/**
+ * Extracts and normalizes the hostname from an http/https URL string.
+ * Returns an empty string for non-http URLs or parse failures.
+ * @param {string} urlString - URL string to parse.
+ * @returns {string} Normalized hostname, or `""` if not applicable.
+ */
 function hostFromUrl(urlString) {
   if (!isHttpUrl(urlString)) return "";
   return normalizeHost(new URL(urlString).hostname);
 }
 
+/**
+ * Returns the best available URL from a tab object, preferring `url` over
+ * `pendingUrl`. Returns `""` when neither is present.
+ * @param {browser.tabs.Tab | null | undefined} tab - Browser tab object.
+ * @returns {string}
+ */
 function tabUrl(tab) {
   return (tab && (tab.url || tab.pendingUrl)) || "";
 }
 
+/**
+ * Returns true when the navigation event was caused by a server-side or
+ * client-side redirect qualifier.
+ * @param {{ transitionQualifiers?: string[] }} details - Navigation event details.
+ * @returns {boolean}
+ */
 function isRedirectTransition(details) {
   return Boolean(
     details.transitionQualifiers &&
@@ -125,6 +192,13 @@ function isRedirectTransition(details) {
   );
 }
 
+/**
+ * Clears the redirect state for a tab, cancelling its expiry timeout. If
+ * `expectedState` is provided, only clears when the stored state matches.
+ * @param {number} tabId - Browser tab ID.
+ * @param {object} [expectedState] - State object that must match the stored
+ *   state for the clear to proceed.
+ */
 function clearRedirectState(tabId, expectedState) {
   const state = redirectStates.get(tabId);
   if (!state || (expectedState && state !== expectedState)) return;
@@ -132,6 +206,16 @@ function clearRedirectState(tabId, expectedState) {
   redirectStates.delete(tabId);
 }
 
+/**
+ * Creates and stores a new redirect state for a tab, scheduling automatic
+ * expiry after `REDIRECT_STATE_TTL_MS`. Any pre-existing state is cleared.
+ * @param {number} tabId - Browser tab ID.
+ * @param {string} sourceHost - Normalized hostname of the root URL that
+ *   triggered the redirect.
+ * @returns {{ sourceHost: string, targetUrl: string,
+ *   targetNavigationStarted: boolean, pendingRedirectDetails: object|null,
+ *   startedAt: number, timeoutId: number }} The newly created state object.
+ */
 function setRedirectState(tabId, sourceHost) {
   clearRedirectState(tabId);
   const state = {
@@ -149,6 +233,12 @@ function setRedirectState(tabId, sourceHost) {
   return state;
 }
 
+/**
+ * Retrieves the active redirect state for a tab, evicting it if the TTL has
+ * elapsed.
+ * @param {number} tabId - Browser tab ID.
+ * @returns {object|null} Active state object, or `null` if absent or expired.
+ */
 function getRedirectState(tabId) {
   const state = redirectStates.get(tabId);
   if (!state) return null;
@@ -159,6 +249,14 @@ function getRedirectState(tabId) {
   return state;
 }
 
+/**
+ * Initiates a dog-ear redirect for a tab navigating to a bare root URL when
+ * the host is tracked and has a saved non-root URL. Skips if a redirect to the
+ * same host is already in progress.
+ * @param {{ tabId: number, url: string, frameId: number }} details
+ *   - `webNavigation.onBeforeNavigate` event details.
+ * @returns {Promise<void>}
+ */
 async function startRootRedirect(details) {
   if (
     details.frameId !== 0 ||
@@ -201,6 +299,14 @@ async function startRootRedirect(details) {
   }
 }
 
+/**
+ * Sets the browser action icon for a specific tab based on whether its host
+ * is currently tracked.
+ * @param {number} tabId - Browser tab ID.
+ * @param {string} urlString - Current URL of the tab.
+ * @param {Object} domains - Normalized domain map to check against.
+ * @returns {Promise<void>}
+ */
 async function setIconForTab(tabId, urlString, domains) {
   const host = hostFromUrl(urlString);
   await browser.action.setIcon({
@@ -211,6 +317,12 @@ async function setIconForTab(tabId, urlString, domains) {
   });
 }
 
+/**
+ * Refreshes the browser action icon for the currently active tab. Accepts an
+ * already-resolved domain map to skip an extra storage read.
+ * @param {Object|null} [domains] - Optional pre-loaded domain map.
+ * @returns {Promise<void>}
+ */
 async function refreshIconForActiveTab(domains = null) {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (!tab || typeof tab.id !== "number") return;
@@ -218,6 +330,13 @@ async function refreshIconForActiveTab(domains = null) {
   await setIconForTab(tab.id, tab.url || "", currentDomains);
 }
 
+/**
+ * Updates the context menu toggle item title and enabled state to reflect
+ * whether the current tab's host is tracked.
+ * @param {browser.tabs.Tab | null | undefined} tab - Active tab.
+ * @param {Object|null} [domains] - Optional pre-loaded domain map.
+ * @returns {Promise<void>}
+ */
 async function updateToggleMenuText(tab, domains = null) {
   if (!tab || typeof tab.id !== "number") return;
 
@@ -239,6 +358,10 @@ async function updateToggleMenuText(tab, domains = null) {
   });
 }
 
+/**
+ * Removes all existing context menu items and creates the domain-toggle entry.
+ * @returns {Promise<void>}
+ */
 async function createContextMenus() {
   await browser.contextMenus.removeAll();
   browser.contextMenus.create({
@@ -248,6 +371,16 @@ async function createContextMenus() {
   });
 }
 
+/**
+ * Normalizes a host value received from a mutation message.
+ * @param {unknown} value - Raw host value from the message payload.
+ * @param {{ allowEmpty?: boolean }} [options]
+ *   - `allowEmpty` - When true, an empty string is returned as-is rather than
+ *     throwing. Defaults to false.
+ * @returns {string} Normalized hostname.
+ * @throws {Error} When `value` is not a string or normalizes to an empty
+ *   string and `allowEmpty` is false.
+ */
 function normalizeMessageHost(value, { allowEmpty = false } = {}) {
   if (typeof value !== "string") {
     throw new Error("Invalid domain mutation host.");
@@ -259,6 +392,17 @@ function normalizeMessageHost(value, { allowEmpty = false } = {}) {
   return host;
 }
 
+/**
+ * Applies an options-page mutation to the in-memory domain map: removes
+ * deleted/renamed hosts, upserts retained rows, and clears saved URLs for
+ * rows marked as cleared.
+ * @param {Object} domains - Current mutable domain map.
+ * @param {{ rows: Array<{ originalHost: string, host: string, clear: boolean }>,
+ *   removedHosts: string[] }} payload - Validated mutation payload from the
+ *   options page.
+ * @returns {{ domains: Object, changed: boolean }}
+ * @throws {Error} For invalid payload shape or duplicate host values.
+ */
 function applyOptionsMutation(domains, payload) {
   if (
     !payload ||
@@ -331,6 +475,16 @@ function applyOptionsMutation(domains, payload) {
   return { domains, changed };
 }
 
+/**
+ * Handles a `mergeImport` mutation by merging the payload's domain map into
+ * the current domains, keeping the entry with the higher `updatedAt` for
+ * each host.
+ * @param {Object} domains - Current mutable domain map.
+ * @param {{ domains: Object, skippedCount: number }} payload - Decoded import
+ *   payload.
+ * @returns {{ domains: Object, changed: boolean, metadata: { skippedCount: number } }}
+ * @throws {Error} When the payload is not a plain object.
+ */
 function mergeImportMutation(domains, payload) {
   if (!payload || typeof payload !== "object") {
     throw new Error("Invalid import mutation.");
@@ -353,6 +507,14 @@ function mergeImportMutation(domains, payload) {
   };
 }
 
+/**
+ * Routes an incoming mutation message to the appropriate handler and returns
+ * its result promise.
+ * @param {{ operation: string, payload: unknown }} message - Validated mutation
+ *   message.
+ * @returns {Promise<{ domains: Object } & Object>}
+ * @throws {Error} For unknown operation names.
+ */
 function handleMutationMessage(message) {
   if (message.operation === "applyOptions") {
     return enqueueDomainMutation((domains) =>
@@ -367,6 +529,16 @@ function handleMutationMessage(message) {
   throw new Error("Unknown domain mutation operation.");
 }
 
+/**
+ * `browser.runtime.onMessage` handler for `dogear:mutate-domains` messages.
+ * Dispatches the mutation asynchronously and calls `sendResponse` with the
+ * result. Returns `true` to keep the message channel open.
+ * @param {unknown} message - Incoming message.
+ * @param {{ id?: string }} sender - Message sender details.
+ * @param {(response: object) => void} sendResponse - Callback to send the reply.
+ * @returns {true | undefined} `true` when the message was accepted, otherwise
+ *   `undefined` to signal no response.
+ */
 function sendMutationResponse(message, sender, sendResponse) {
   if (
     !message ||
@@ -395,6 +567,12 @@ function sendMutationResponse(message, sender, sendResponse) {
   return true;
 }
 
+/**
+ * Records a committed navigation for `details.url` as the new dog-ear for its
+ * host. No-ops when the host is not tracked, the URL is a bare root, or the
+ * URL is unchanged from the currently stored value.
+ * @param {{ url: string }} details - Navigation event details.
+ */
 function recordNavigation(details) {
   const host = hostFromUrl(details.url);
   if (!host || isRootUrl(details.url)) return;
@@ -419,6 +597,12 @@ function recordNavigation(details) {
   });
 }
 
+/**
+ * `webNavigation.onBeforeNavigate` handler. Tracks whether an in-progress
+ * redirect's target navigation has started, and triggers root-redirect logic
+ * for bare-root URLs.
+ * @param {{ tabId: number, frameId: number, url: string }} details
+ */
 function handleBeforeNavigate(details) {
   if (details.frameId !== 0 || !isHttpUrl(details.url)) return;
 
@@ -432,6 +616,13 @@ function handleBeforeNavigate(details) {
   }
 }
 
+/**
+ * Handles committed, history-state, and fragment navigation events. Updates
+ * the tab icon, manages redirect state transitions, and records the URL as the
+ * new dog-ear when appropriate.
+ * @param {{ tabId: number, frameId: number, url: string,
+ *   transitionQualifiers?: string[] }} details - Navigation event details.
+ */
 function handleRecordedNavigation(details) {
   if (details.frameId !== 0 || !isHttpUrl(details.url)) return;
 

@@ -22,10 +22,23 @@ let dirty = false;
 let statusTimer = 0;
 let storageChangeRevision = 0;
 
+/**
+ * Extracts a human-readable message from an error value.
+ * @param {unknown} error - The caught error.
+ * @returns {string}
+ */
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * Displays a status message in the page status area, optionally styled as an
+ * error. Transient messages auto-clear after 4 seconds.
+ * @param {string} message - Text to display.
+ * @param {{ error?: boolean, persistent?: boolean }} [options]
+ *   - `error` - Apply error styling; also makes the message persistent by default.
+ *   - `persistent` - Prevent the 4-second auto-clear timer.
+ */
 function showStatus(message, { error = false, persistent = error } = {}) {
   clearTimeout(statusTimer);
   statusEl.textContent = message;
@@ -39,14 +52,26 @@ function showStatus(message, { error = false, persistent = error } = {}) {
   }
 }
 
+/**
+ * Displays a persistent error status in the format `"<context>: <message>"`.
+ * @param {string} context - Human-readable description of the failing operation.
+ * @param {unknown} error - The caught error.
+ */
 function showError(context, error) {
   showStatus(`${context}: ${errorMessage(error)}`, { error: true });
 }
 
+/**
+ * Sets the `dirty` flag to indicate the table has unsaved changes.
+ */
 function markDirty() {
   dirty = true;
 }
 
+/**
+ * Updates the sort-indicator glyphs and `aria-sort` attributes on all column
+ * headers to reflect the current `sortField` and `sortAscending` state.
+ */
 function updateSortIndicators() {
   document.querySelectorAll(".sort-btn").forEach((button) => {
     const active = button.dataset.field === sortField;
@@ -63,6 +88,10 @@ function updateSortIndicators() {
   });
 }
 
+/**
+ * Re-orders all domain table rows in-place according to `sortField` and
+ * `sortAscending`, then refreshes the sort indicator UI.
+ */
 function sortRows() {
   const rows = Array.from(tbody.querySelectorAll("tr"));
   rows.sort((left, right) => {
@@ -86,15 +115,35 @@ function sortRows() {
   updateSortIndicators();
 }
 
+/**
+ * Formats a Unix millisecond timestamp as a locale-specific date/time string.
+ * Returns an empty string when `updatedAt` is falsy.
+ * @param {number} updatedAt - Milliseconds since epoch.
+ * @returns {string}
+ */
 function formatDate(updatedAt) {
   return updatedAt ? new Date(updatedAt).toLocaleString() : "";
 }
 
+/**
+ * Toggles the `invalid` CSS class and `aria-invalid` attribute on a domain
+ * input to reflect its validation state.
+ * @param {HTMLInputElement} input - The input element to update.
+ * @param {boolean} valid - `true` to mark valid, `false` to mark invalid.
+ */
 function setInputValidity(input, valid) {
   input.classList.toggle("invalid", !valid);
   input.setAttribute("aria-invalid", String(!valid));
 }
 
+/**
+ * Appends a new row to the domain table for the given host and entry. Wires
+ * up Delete and (when `host` is non-empty) Clear action buttons.
+ * @param {string} host - Hostname for the row, or `""` for a blank new row.
+ * @param {{ lastUrl: string, updatedAt: number }} entry - Domain entry data.
+ * @param {{ markAsDirty?: boolean }} [options]
+ *   - `markAsDirty` - When true, sets the dirty flag after adding the row.
+ */
 function addRow(host, entry, { markAsDirty = false } = {}) {
   const row = document.createElement("tr");
   row.dataset.originalHost = host || "";
@@ -167,6 +216,11 @@ function addRow(host, entry, { markAsDirty = false } = {}) {
   if (markAsDirty) markDirty();
 }
 
+/**
+ * Replaces the table body with rows built from `domains`, clears removed-host
+ * tracking, resets the dirty flag, and sorts the result.
+ * @param {Object | null} domains - Domain map to render, or `null` for empty.
+ */
 function render(domains) {
   tbody.innerHTML = "";
   removedHosts.clear();
@@ -181,6 +235,15 @@ function render(domains) {
   sortRows();
 }
 
+/**
+ * Sends a domain mutation message to the background page and returns the
+ * response.
+ * @param {string} operation - Mutation operation name (`"applyOptions"` or
+ *   `"mergeImport"`).
+ * @param {unknown} payload - Operation-specific payload.
+ * @returns {Promise<{ ok: true, domains: Object, skippedCount: number }>}
+ * @throws {Error} When the background page rejects the mutation.
+ */
 async function sendMutation(operation, payload) {
   const response = await browser.runtime.sendMessage({
     type: MUTATION_MESSAGE_TYPE,
@@ -198,6 +261,14 @@ async function sendMutation(operation, payload) {
   return response;
 }
 
+/**
+ * Reads the current table state and produces the payload for an `applyOptions`
+ * mutation. Validates inputs, normalizes hostnames, detects duplicates, and
+ * collects the set of hosts to remove.
+ * @returns {{ payload: { rows: Array<{ host: string, originalHost: string,
+ *   clear: boolean }>, removedHosts: string[] } }}
+ * @throws {Error} When one or more rows contain invalid or duplicate domains.
+ */
 function collectOptionsMutation() {
   const rows = Array.from(tbody.querySelectorAll("tr"));
   const candidates = [];
@@ -262,6 +333,11 @@ function collectOptionsMutation() {
   };
 }
 
+/**
+ * Reads the current saved domains, builds a versioned export object, encodes
+ * it, and populates the export output elements on the page.
+ * @returns {Promise<string>} The encoded `DOGEAR1:`-prefixed export string.
+ */
 async function createExport() {
   const domains = await getDomains();
   const exportObject = await createExportObject(domains);
@@ -271,6 +347,16 @@ async function createExport() {
   return encoded;
 }
 
+/**
+ * Sends a `mergeImport` mutation to the background page and re-renders the
+ * table on success unless the table has unsaved edits. Shows a status message
+ * summarizing the outcome, including any skipped entries.
+ * @param {{ domains: Object, skippedCount: number }} decoded - Decoded import
+ *   result from `decodeImport` or `decodeFileImport`.
+ * @param {string} sourceLabel - Human-readable import source (e.g. `"File"`
+ *   or `"Clipboard payload"`).
+ * @returns {Promise<void>}
+ */
 async function importDomains(decoded, sourceLabel) {
   const wasDirty = dirty;
   const response = await sendMutation("mergeImport", {

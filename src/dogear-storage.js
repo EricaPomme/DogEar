@@ -5,10 +5,22 @@ const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const MAX_BASE64_CHARACTERS = Math.ceil((MAX_IMPORT_BYTES * 4) / 3) + 4;
 const SAFE_HOST_RE = /^(?:[a-z0-9-]+\.)*[a-z0-9-]+$/i;
 
+/**
+ * Creates a null-prototype object suitable for use as a domain map,
+ * avoiding inherited property collisions.
+ * @returns {Object} An empty null-prototype domain map.
+ */
 function createDomainMap() {
   return Object.create(null);
 }
 
+/**
+ * Normalizes an arbitrary host-like string to a lowercase hostname.
+ * Accepts bare hostnames, full URLs, or partial strings and tries to resolve
+ * them via the URL parser. Falls back to a safe-host regex for bare names.
+ * @param {string} input - Raw host or URL string to normalize.
+ * @returns {string} Lowercase hostname, or an empty string if invalid.
+ */
 function normalizeHost(input) {
   const raw = String(input || "").trim().toLowerCase();
   if (!raw) return "";
@@ -21,10 +33,23 @@ function normalizeHost(input) {
   }
 }
 
+/**
+ * Returns true when a URL represents a bare root (pathname is `/` with no
+ * query string or hash fragment).
+ * @param {URL} url - Already-parsed URL object.
+ * @returns {boolean}
+ */
 function isBareRoot(url) {
   return url.pathname === "/" && url.search === "" && url.hash === "";
 }
 
+/**
+ * Returns true when `urlString` is a valid http/https URL whose normalized
+ * hostname matches `host` and is not a bare root.
+ * @param {string} host - Normalized (lowercase) hostname to compare against.
+ * @param {string} urlString - URL string to validate.
+ * @returns {boolean}
+ */
 function isDogEarUrlForHost(host, urlString) {
   if (!urlString) return false;
 
@@ -40,6 +65,14 @@ function isDogEarUrlForHost(host, urlString) {
   }
 }
 
+/**
+ * Validates a single domain entry object for the given host.
+ * Checks shape, numeric constraints, and that `lastUrl` is a valid dog-ear
+ * URL for the host (or empty with updatedAt === 0).
+ * @param {string} host - Normalized hostname the entry belongs to.
+ * @param {unknown} entry - Value to validate.
+ * @returns {boolean}
+ */
 function isValidDomainEntry(host, entry) {
   if (
     !entry ||
@@ -57,6 +90,18 @@ function isValidDomainEntry(host, entry) {
   return isDogEarUrlForHost(host, entry.lastUrl);
 }
 
+/**
+ * Validates and normalizes a raw domains object, resolving duplicate keys by
+ * keeping the entry with the highest `updatedAt` timestamp.
+ * @param {unknown} value - Raw domains value to normalize.
+ * @param {{ skipInvalid?: boolean }} [options]
+ *   - `skipInvalid` - When true, silently skip invalid entries instead of
+ *     throwing. Defaults to false.
+ * @returns {{ domains: Object, skippedCount: number }} Null-prototype domain
+ *   map and count of skipped entries.
+ * @throws {Error} When `value` is not an object or an entry is invalid and
+ *   `skipInvalid` is false.
+ */
 function normalizeDomains(value, { skipInvalid = false } = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("DogEar domains must be an object.");
@@ -88,6 +133,12 @@ function normalizeDomains(value, { skipInvalid = false } = {}) {
   return { domains, skippedCount };
 }
 
+/**
+ * Converts a null-prototype domain map to a plain serializable object,
+ * retaining only `lastUrl` and `updatedAt` per entry.
+ * @param {Object} domains - Null-prototype domain map.
+ * @returns {Object} Plain object safe for JSON serialization.
+ */
 function toSerializableDomains(domains) {
   return Object.fromEntries(
     Object.entries(domains).map(([host, entry]) => [
@@ -97,12 +148,22 @@ function toSerializableDomains(domains) {
   );
 }
 
+/**
+ * Reads and normalizes the stored domain map from `browser.storage.local`.
+ * Returns an empty null-prototype map if no data has been saved yet.
+ * @returns {Promise<Object>} Normalized null-prototype domain map.
+ */
 async function getDomains() {
   const result = await browser.storage.local.get(STORAGE_KEY);
   if (!Object.hasOwn(result, STORAGE_KEY)) return createDomainMap();
   return normalizeDomains(result[STORAGE_KEY]).domains;
 }
 
+/**
+ * Normalizes `domains` and writes it to `browser.storage.local`.
+ * @param {Object} domains - Domain map to persist.
+ * @returns {Promise<void>}
+ */
 async function setDomains(domains) {
   const normalized = normalizeDomains(domains).domains;
   await browser.storage.local.set({
@@ -110,6 +171,16 @@ async function setDomains(domains) {
   });
 }
 
+/**
+ * Registers a listener that fires whenever the stored domain map changes in
+ * `browser.storage.local`. Parses and normalizes the new value before
+ * invoking `callback`; calls `onError` for invalid payloads or deletions.
+ * @param {(domains: Object) => void} callback - Invoked with the normalized
+ *   domain map on each valid storage change.
+ * @param {(error: unknown) => void} [onError] - Invoked when the new storage
+ *   value fails validation. Defaults to `console.error`.
+ * @returns {() => void} Unsubscribe function.
+ */
 function onDomainsChanged(callback, onError = console.error) {
   const listener = (changes, areaName) => {
     if (areaName !== "local" || !changes[STORAGE_KEY]) return;
@@ -129,6 +200,13 @@ function onDomainsChanged(callback, onError = console.error) {
   return () => browser.storage.onChanged.removeListener(listener);
 }
 
+/**
+ * Merges two domain maps, preferring entries with the higher `updatedAt`
+ * timestamp when the same host exists in both.
+ * @param {Object} localDomains - The current persisted domain map.
+ * @param {Object} incomingDomains - Imported domain map to merge in.
+ * @returns {Object} New null-prototype domain map with merged entries.
+ */
 function mergeDomains(localDomains, incomingDomains) {
   const merged = normalizeDomains(localDomains).domains;
   const incoming = normalizeDomains(incomingDomains).domains;
@@ -143,6 +221,13 @@ function mergeDomains(localDomains, incomingDomains) {
   return merged;
 }
 
+/**
+ * Produces a deterministic JSON string from a domain map by sorting keys,
+ * used as the pre-image for checksum computation.
+ * @param {Object} domains - Domain map to canonicalize.
+ * @returns {string} Sorted JSON string.
+ * @throws {Error} When `domains` is not a plain object.
+ */
 function canonicalizeDomains(domains) {
   if (!domains || typeof domains !== "object" || Array.isArray(domains)) {
     throw new Error("Export domains must be an object.");
@@ -157,6 +242,11 @@ function canonicalizeDomains(domains) {
   );
 }
 
+/**
+ * Computes a SHA-256 hex checksum of the canonicalized domain map.
+ * @param {Object} domains - Serializable domain map.
+ * @returns {Promise<string>} 64-character lowercase hex string.
+ */
 async function computeChecksum(domains) {
   const canonical = canonicalizeDomains(domains);
   const buffer = await crypto.subtle.digest(
@@ -169,6 +259,12 @@ async function computeChecksum(domains) {
     .join("");
 }
 
+/**
+ * Normalizes `domains` and assembles a versioned export object containing
+ * a SHA-256 checksum and a serializable domain map.
+ * @param {Object} domains - Domain map to export.
+ * @returns {Promise<{ version: number, checksum: string, domains: Object }>}
+ */
 async function createExportObject(domains) {
   const normalized = normalizeDomains(domains).domains;
   const serializable = toSerializableDomains(normalized);
@@ -179,12 +275,24 @@ async function createExportObject(domains) {
   };
 }
 
+/**
+ * Throws an error when `byteLength` exceeds the 10 MiB import limit.
+ * @param {number} byteLength - Size in bytes to check.
+ * @param {string} label - Human-readable description used in the error message.
+ * @throws {Error}
+ */
 function assertWithinImportLimit(byteLength, label) {
   if (byteLength > MAX_IMPORT_BYTES) {
     throw new Error(`${label} exceeds the 10 MiB import limit.`);
   }
 }
 
+/**
+ * Encodes a `Uint8Array` to a base64 string using chunked processing to
+ * avoid call-stack overflow on large payloads.
+ * @param {Uint8Array} bytes - Binary data to encode.
+ * @returns {string} Base64 string.
+ */
 function bytesToBase64(bytes) {
   const chunkSize = 0x8000;
   let binary = "";
@@ -196,6 +304,13 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
+/**
+ * Decodes a base64 string to a `Uint8Array`, enforcing the import size limit
+ * before and after decoding.
+ * @param {string} value - Base64 string, optionally containing whitespace.
+ * @returns {Uint8Array} Decoded binary data.
+ * @throws {Error} When the encoded or decoded size exceeds 10 MiB.
+ */
 function base64ToBytes(value) {
   if (value.length > MAX_BASE64_CHARACTERS) {
     throw new Error("Encoded clipboard payload exceeds the 10 MiB import limit.");
@@ -212,6 +327,14 @@ function base64ToBytes(value) {
   return bytes;
 }
 
+/**
+ * Reads all chunks from a `ReadableStream<Uint8Array>`, enforcing the 10 MiB
+ * import limit incrementally and cancelling the stream if exceeded.
+ * @param {ReadableStream<Uint8Array>} stream - Stream to read.
+ * @param {string} label - Description used in size-limit error messages.
+ * @returns {Promise<Uint8Array>} Concatenated stream contents.
+ * @throws {Error} When the total bytes exceed 10 MiB.
+ */
 async function readStreamWithLimit(stream, label) {
   const reader = stream.getReader();
   const chunks = [];
@@ -242,6 +365,13 @@ async function readStreamWithLimit(stream, label) {
   return result;
 }
 
+/**
+ * Validates a parsed export object: checks required fields, verifies the
+ * SHA-256 checksum, then normalizes and returns the embedded domains.
+ * @param {unknown} parsed - Already-JSON-parsed value to validate.
+ * @returns {Promise<{ domains: Object, skippedCount: number }>}
+ * @throws {Error} For structural violations or checksum mismatches.
+ */
 async function parseExportObject(parsed) {
   if (
     !parsed ||
@@ -265,6 +395,14 @@ async function parseExportObject(parsed) {
   return normalizeDomains(parsed.domains, { skipInvalid: true });
 }
 
+/**
+ * Serializes an export object to a gzip-compressed, base64-encoded string
+ * prefixed with `DOGEAR1:`, enforcing the 10 MiB size limit.
+ * @param {{ version: number, checksum: string, domains: Object }} exportObject
+ *   - Versioned export object from `createExportObject`.
+ * @returns {Promise<string>} Encoded export string ready for clipboard or file.
+ * @throws {Error} When the JSON payload exceeds 10 MiB.
+ */
 async function encodeExportObject(exportObject) {
   const payload = JSON.stringify(exportObject);
   assertWithinImportLimit(
@@ -279,6 +417,13 @@ async function encodeExportObject(exportObject) {
   return EXPORT_PREFIX + bytesToBase64(compressed);
 }
 
+/**
+ * Decodes a `DOGEAR1:`-prefixed clipboard import string: strips the prefix,
+ * base64-decodes, gunzips, JSON-parses, and validates via `parseExportObject`.
+ * @param {string} text - Raw clipboard text.
+ * @returns {Promise<{ domains: Object, skippedCount: number }>}
+ * @throws {Error} For format errors, size violations, or checksum mismatches.
+ */
 async function decodeImport(text) {
   const raw = String(text || "").trim();
   if (!raw.startsWith(EXPORT_PREFIX)) {
@@ -297,6 +442,13 @@ async function decodeImport(text) {
   return parseExportObject(JSON.parse(json));
 }
 
+/**
+ * Decodes a plain-JSON file import string: enforces the 10 MiB size limit,
+ * JSON-parses, and validates via `parseExportObject`.
+ * @param {string} text - Raw file content.
+ * @returns {Promise<{ domains: Object, skippedCount: number }>}
+ * @throws {Error} For size violations, JSON parse errors, or checksum mismatches.
+ */
 async function decodeFileImport(text) {
   const raw = String(text || "");
   assertWithinImportLimit(
