@@ -1,10 +1,12 @@
 import {
   createDomainMap,
+  findMatchingKey,
   getDomains,
-  isDogEarUrlForHost,
+  isBareRootForKey,
+  isDogEarUrlForKey,
   mergeDomains,
   normalizeDomains,
-  normalizeHost,
+  normalizeDomainKey,
   onDomainsChanged,
   setDomains,
 } from "./dogear-storage.js";
@@ -75,16 +77,6 @@ function ensureDomainsCache() {
 }
 
 /**
- * Returns true when `host` exists as an owned key in `domains`.
- * @param {Object} domains - Null-prototype domain map.
- * @param {string} host - Normalized hostname to look up.
- * @returns {boolean}
- */
-function hasDomain(domains, host) {
-  return Object.hasOwn(domains, host);
-}
-
-/**
  * Converts a null-prototype domain map to a plain serializable object,
  * retaining only `lastUrl` and `updatedAt` per entry.
  * @param {Object} domains - Null-prototype domain map.
@@ -92,8 +84,8 @@ function hasDomain(domains, host) {
  */
 function serializableDomains(domains) {
   return Object.fromEntries(
-    Object.entries(domains).map(([host, entry]) => [
-      host,
+    Object.entries(domains).map(([key, entry]) => [
+      key,
       { lastUrl: entry.lastUrl, updatedAt: entry.updatedAt },
     ])
   );
@@ -147,25 +139,25 @@ function isHttpUrl(urlString) {
 }
 
 /**
- * Returns true when `urlString` is a bare root URL (pathname `/`, no query or
- * hash). The caller is responsible for ensuring `urlString` is a valid URL.
- * @param {string} urlString - URL string to test.
- * @returns {boolean}
+ * Derives the parent domain key from a URL for context-menu tracking.
+ * Strips the last path segment to produce the trackable key. For root URLs
+ * returns the host-only key; for deep URLs returns the parent path key.
+ * @param {string} urlString - URL string to derive from.
+ * @returns {string} Normalized parent domain key, or `""` if invalid.
  */
-function isRootUrl(urlString) {
-  const url = new URL(urlString);
-  return url.pathname === "/" && url.search === "" && url.hash === "";
-}
-
-/**
- * Extracts and normalizes the hostname from an http/https URL string.
- * Returns an empty string for non-http URLs or parse failures.
- * @param {string} urlString - URL string to parse.
- * @returns {string} Normalized hostname, or `""` if not applicable.
- */
-function hostFromUrl(urlString) {
-  if (!isHttpUrl(urlString)) return "";
-  return normalizeHost(new URL(urlString).hostname);
+function parentDomainKey(urlString) {
+  if (!urlString) return "";
+  try {
+    const url = new URL(urlString);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    const host = url.hostname;
+    const pathname = url.pathname.replace(/\/+$/, "");
+    const segments = pathname.split("/").filter(Boolean);
+    if (segments.length <= 1) return host;
+    return normalizeDomainKey(host + "/" + segments.slice(0, -1).join("/") + "/");
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -210,16 +202,16 @@ function clearRedirectState(tabId, expectedState) {
  * Creates and stores a new redirect state for a tab, scheduling automatic
  * expiry after `REDIRECT_STATE_TTL_MS`. Any pre-existing state is cleared.
  * @param {number} tabId - Browser tab ID.
- * @param {string} sourceHost - Normalized hostname of the root URL that
+ * @param {string} sourceKey - Normalized domain key of the root URL that
  *   triggered the redirect.
- * @returns {{ sourceHost: string, targetUrl: string,
+ * @returns {{ sourceKey: string, targetUrl: string,
  *   targetNavigationStarted: boolean, pendingRedirectDetails: object|null,
  *   startedAt: number, timeoutId: number }} The newly created state object.
  */
-function setRedirectState(tabId, sourceHost) {
+function setRedirectState(tabId, sourceKey) {
   clearRedirectState(tabId);
   const state = {
-    sourceHost,
+    sourceKey,
     targetUrl: "",
     targetNavigationStarted: false,
     pendingRedirectDetails: null,
@@ -251,37 +243,32 @@ function getRedirectState(tabId) {
 
 /**
  * Initiates a dog-ear redirect for a tab navigating to a bare root URL when
- * the host is tracked and has a saved non-root URL. Skips if a redirect to the
- * same host is already in progress.
+ * the domain key is tracked and has a saved non-root URL. Skips if a redirect
+ * for the same key is already in progress.
  * @param {{ tabId: number, url: string, frameId: number }} details
  *   - `webNavigation.onBeforeNavigate` event details.
  * @returns {Promise<void>}
  */
 async function startRootRedirect(details) {
-  if (
-    details.frameId !== 0 ||
-    !isHttpUrl(details.url) ||
-    !isRootUrl(details.url)
-  ) {
-    return;
-  }
+  if (details.frameId !== 0 || !isHttpUrl(details.url)) return;
 
-  const host = hostFromUrl(details.url);
-  if (!host) return;
+  const domains = await ensureDomainsCache();
+  const matchKey = findMatchingKey(domains, details.url);
+  if (!matchKey) return;
+  if (!isBareRootForKey(new URL(details.url), matchKey)) return;
 
   const existing = getRedirectState(details.tabId);
-  if (existing && existing.sourceHost === host) return;
+  if (existing && existing.sourceKey === matchKey) return;
 
-  const state = setRedirectState(details.tabId, host);
+  const state = setRedirectState(details.tabId, matchKey);
   try {
-    const domains = await ensureDomainsCache();
     if (redirectStates.get(details.tabId) !== state) return;
 
-    const entry = domains[host];
+    const entry = domains[matchKey];
     if (
-      !hasDomain(domains, host) ||
+      !entry ||
       !entry.lastUrl ||
-      !isDogEarUrlForHost(host, entry.lastUrl)
+      !isDogEarUrlForKey(matchKey, entry.lastUrl)
     ) {
       const pendingRedirectDetails = state.pendingRedirectDetails;
       clearRedirectState(details.tabId, state);
@@ -300,20 +287,18 @@ async function startRootRedirect(details) {
 }
 
 /**
- * Sets the browser action icon for a specific tab based on whether its host
- * is currently tracked.
+ * Sets the browser action icon for a specific tab based on whether its URL
+ * matches any tracked domain key.
  * @param {number} tabId - Browser tab ID.
  * @param {string} urlString - Current URL of the tab.
  * @param {Object} domains - Normalized domain map to check against.
  * @returns {Promise<void>}
  */
 async function setIconForTab(tabId, urlString, domains) {
-  const host = hostFromUrl(urlString);
+  const matched = findMatchingKey(domains, urlString);
   await browser.action.setIcon({
     tabId,
-    path: host && hasDomain(domains, host)
-      ? ENABLED_ICON_PATHS
-      : DISABLED_ICON_PATHS,
+    path: matched ? ENABLED_ICON_PATHS : DISABLED_ICON_PATHS,
   });
 }
 
@@ -332,7 +317,7 @@ async function refreshIconForActiveTab(domains = null) {
 
 /**
  * Updates the context menu toggle item title and enabled state to reflect
- * whether the current tab's host is tracked.
+ * whether the current tab's parent domain key is tracked.
  * @param {browser.tabs.Tab | null | undefined} tab - Active tab.
  * @param {Object|null} [domains] - Optional pre-loaded domain map.
  * @returns {Promise<void>}
@@ -340,8 +325,9 @@ async function refreshIconForActiveTab(domains = null) {
 async function updateToggleMenuText(tab, domains = null) {
   if (!tab || typeof tab.id !== "number") return;
 
-  const host = hostFromUrl(tabUrl(tab));
-  if (!host) {
+  const url = tabUrl(tab);
+  const key = parentDomainKey(url);
+  if (!key) {
     await browser.contextMenus.update(TOGGLE_MENU_ID, {
       title: "Scheme not supported",
       enabled: false,
@@ -350,10 +336,12 @@ async function updateToggleMenuText(tab, domains = null) {
   }
 
   const currentDomains = domains || await ensureDomainsCache();
+  const tracked = Object.hasOwn(currentDomains, key);
+  const isPath = key.indexOf("/") !== -1;
   await browser.contextMenus.update(TOGGLE_MENU_ID, {
-    title: hasDomain(currentDomains, host)
-      ? "Untrack this domain"
-      : "Track this domain",
+    title: tracked
+      ? isPath ? "Untrack this Site" : "Untrack this domain"
+      : isPath ? "Track this Site" : "Track this domain",
     enabled: true,
   });
 }
@@ -372,102 +360,102 @@ async function createContextMenus() {
 }
 
 /**
- * Normalizes a host value received from a mutation message.
- * @param {unknown} value - Raw host value from the message payload.
+ * Normalizes a domain key value received from a mutation message.
+ * @param {unknown} value - Raw key value from the message payload.
  * @param {{ allowEmpty?: boolean }} [options]
  *   - `allowEmpty` - When true, an empty string is returned as-is rather than
  *     throwing. Defaults to false.
- * @returns {string} Normalized hostname.
+ * @returns {string} Normalized domain key.
  * @throws {Error} When `value` is not a string or normalizes to an empty
  *   string and `allowEmpty` is false.
  */
-function normalizeMessageHost(value, { allowEmpty = false } = {}) {
+function normalizeMessageKey(value, { allowEmpty = false } = {}) {
   if (typeof value !== "string") {
-    throw new Error("Invalid domain mutation host.");
+    throw new Error("Invalid domain mutation key.");
   }
   if (!value && allowEmpty) return "";
 
-  const host = normalizeHost(value);
-  if (!host) throw new Error(`Invalid domain mutation host "${value}".`);
-  return host;
+  const key = normalizeDomainKey(value);
+  if (!key) throw new Error(`Invalid domain mutation key "${value}".`);
+  return key;
 }
 
 /**
  * Applies an options-page mutation to the in-memory domain map: removes
- * deleted/renamed hosts, upserts retained rows, and clears saved URLs for
+ * deleted/renamed keys, upserts retained rows, and clears saved URLs for
  * rows marked as cleared.
  * @param {Object} domains - Current mutable domain map.
- * @param {{ rows: Array<{ originalHost: string, host: string, clear: boolean }>,
- *   removedHosts: string[] }} payload - Validated mutation payload from the
+ * @param {{ rows: Array<{ originalKey: string, key: string, clear: boolean }>,
+ *   removedKeys: string[] }} payload - Validated mutation payload from the
  *   options page.
  * @returns {{ domains: Object, changed: boolean }}
- * @throws {Error} For invalid payload shape or duplicate host values.
+ * @throws {Error} For invalid payload shape or duplicate key values.
  */
 function applyOptionsMutation(domains, payload) {
   if (
     !payload ||
     !Array.isArray(payload.rows) ||
-    !Array.isArray(payload.removedHosts)
+    !Array.isArray(payload.removedKeys)
   ) {
     throw new Error("Invalid options mutation.");
   }
 
-  const removedHosts = payload.removedHosts.map((host) =>
-    normalizeMessageHost(host)
+  const removedKeys = payload.removedKeys.map((key) =>
+    normalizeMessageKey(key)
   );
   const rows = payload.rows.map((row) => {
     if (!row || typeof row !== "object" || typeof row.clear !== "boolean") {
       throw new Error("Invalid options row mutation.");
     }
     return {
-      originalHost: normalizeMessageHost(row.originalHost, { allowEmpty: true }),
-      host: normalizeMessageHost(row.host),
+      originalKey: normalizeMessageKey(row.originalKey, { allowEmpty: true }),
+      key: normalizeMessageKey(row.key),
       clear: row.clear,
     };
   });
 
-  const targetHosts = new Set();
-  const originalHosts = new Set();
+  const targetKeys = new Set();
+  const originalKeys = new Set();
   for (const row of rows) {
-    if (targetHosts.has(row.host)) {
-      throw new Error(`Duplicate domain "${row.host}".`);
+    if (targetKeys.has(row.key)) {
+      throw new Error(`Duplicate domain "${row.key}".`);
     }
-    targetHosts.add(row.host);
+    targetKeys.add(row.key);
 
-    if (row.originalHost) {
-      if (originalHosts.has(row.originalHost)) {
-        throw new Error(`Duplicate original domain "${row.originalHost}".`);
+    if (row.originalKey) {
+      if (originalKeys.has(row.originalKey)) {
+        throw new Error(`Duplicate original domain "${row.originalKey}".`);
       }
-      originalHosts.add(row.originalHost);
+      originalKeys.add(row.originalKey);
     }
   }
 
-  const hostsToRemove = new Set(removedHosts);
+  const keysToRemove = new Set(removedKeys);
   for (const row of rows) {
-    if (row.originalHost && row.originalHost !== row.host) {
-      hostsToRemove.add(row.originalHost);
+    if (row.originalKey && row.originalKey !== row.key) {
+      keysToRemove.add(row.originalKey);
     }
   }
 
   let changed = false;
-  for (const host of hostsToRemove) {
-    if (hasDomain(domains, host)) {
-      delete domains[host];
+  for (const key of keysToRemove) {
+    if (Object.hasOwn(domains, key)) {
+      delete domains[key];
       changed = true;
     }
   }
 
   for (const row of rows) {
-    if (!hasDomain(domains, row.host)) {
-      domains[row.host] = { lastUrl: "", updatedAt: 0 };
+    if (!Object.hasOwn(domains, row.key)) {
+      domains[row.key] = { lastUrl: "", updatedAt: 0 };
       changed = true;
     }
 
     if (
       row.clear &&
-      (domains[row.host].lastUrl !== "" || domains[row.host].updatedAt !== 0)
+      (domains[row.key].lastUrl !== "" || domains[row.key].updatedAt !== 0)
     ) {
-      domains[row.host] = { lastUrl: "", updatedAt: 0 };
+      domains[row.key] = { lastUrl: "", updatedAt: 0 };
       changed = true;
     }
   }
@@ -478,7 +466,7 @@ function applyOptionsMutation(domains, payload) {
 /**
  * Handles a `mergeImport` mutation by merging the payload's domain map into
  * the current domains, keeping the entry with the higher `updatedAt` for
- * each host.
+ * each key.
  * @param {Object} domains - Current mutable domain map.
  * @param {{ domains: Object, skippedCount: number }} payload - Decoded import
  *   payload.
@@ -569,31 +557,34 @@ function sendMutationResponse(message, sender, sendResponse) {
 
 /**
  * Records a committed navigation for `details.url` as the new dog-ear for its
- * host. No-ops when the host is not tracked, the URL is a bare root, or the
- * URL is unchanged from the currently stored value.
+ * matching domain key. No-ops when no key matches, the URL is a bare root for
+ * the matched key, or the URL is unchanged from the currently stored value.
  * @param {{ url: string }} details - Navigation event details.
  */
 function recordNavigation(details) {
-  const host = hostFromUrl(details.url);
-  if (!host || isRootUrl(details.url)) return;
+  const url = details.url;
+  if (!isHttpUrl(url)) return;
 
-  enqueueDomainMutation((domains) => {
-    if (!hasDomain(domains, host)) {
+  enqueueDomainMutation(async (domains) => {
+    const matchKey = findMatchingKey(domains, url);
+    if (!matchKey) return { domains, changed: false };
+
+    if (isBareRootForKey(new URL(url), matchKey)) {
       return { domains, changed: false };
     }
 
-    const entry = domains[host];
-    if (entry.lastUrl === details.url) {
+    const entry = domains[matchKey];
+    if (entry.lastUrl === url) {
       return { domains, changed: false };
     }
 
-    domains[host] = {
-      lastUrl: details.url,
+    domains[matchKey] = {
+      lastUrl: url,
       updatedAt: Date.now(),
     };
     return { domains, changed: true };
   }).catch((error) => {
-    logError(`unable to record navigation for ${host}`, error);
+    logError(`unable to record navigation for ${details.url}`, error);
   });
 }
 
@@ -611,7 +602,13 @@ function handleBeforeNavigate(details) {
     redirectState.targetNavigationStarted = true;
   }
 
-  if (isRootUrl(details.url)) {
+  const domains = domainsCacheLoaded ? domainsCache : null;
+  if (domains) {
+    const matchKey = findMatchingKey(domains, details.url);
+    if (matchKey && isBareRootForKey(new URL(details.url), matchKey)) {
+      void startRootRedirect(details);
+    }
+  } else {
     void startRootRedirect(details);
   }
 }
@@ -632,36 +629,39 @@ function handleRecordedNavigation(details) {
       logError(`unable to update icon for tab ${details.tabId}`, error);
     });
 
-  if (isRootUrl(details.url)) {
-    void startRootRedirect(details);
-    return;
-  }
-
-  const redirectState = getRedirectState(details.tabId);
-  if (redirectState) {
-    if (
-      redirectState.targetUrl &&
-      details.url === redirectState.targetUrl
-    ) {
-      clearRedirectState(details.tabId, redirectState);
+  void ensureDomainsCache().then((domains) => {
+    const matchKey = findMatchingKey(domains, details.url);
+    if (matchKey && isBareRootForKey(new URL(details.url), matchKey)) {
+      void startRootRedirect(details);
       return;
     }
 
-    if (isRedirectTransition(details)) {
-      if (redirectState.targetNavigationStarted) {
+    const redirectState = getRedirectState(details.tabId);
+    if (redirectState) {
+      if (
+        redirectState.targetUrl &&
+        details.url === redirectState.targetUrl
+      ) {
         clearRedirectState(details.tabId, redirectState);
         return;
       }
-      if (!redirectState.targetUrl) {
-        redirectState.pendingRedirectDetails = details;
+
+      if (isRedirectTransition(details)) {
+        if (redirectState.targetNavigationStarted) {
+          clearRedirectState(details.tabId, redirectState);
+          return;
+        }
+        if (!redirectState.targetUrl) {
+          redirectState.pendingRedirectDetails = details;
+        }
+        return;
       }
-      return;
+
+      clearRedirectState(details.tabId, redirectState);
     }
 
-    clearRedirectState(details.tabId, redirectState);
-  }
-
-  recordNavigation(details);
+    recordNavigation(details);
+  });
 }
 
 browser.runtime.onInstalled.addListener(() => {
@@ -686,20 +686,20 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== TOGGLE_MENU_ID || !tab) return;
 
   const urlString = tabUrl(tab);
-  const host = hostFromUrl(urlString);
-  if (!host) return;
+  const key = parentDomainKey(urlString);
+  if (!key) return;
 
   void enqueueDomainMutation((domains) => {
-    if (hasDomain(domains, host)) {
-      delete domains[host];
+    if (Object.hasOwn(domains, key)) {
+      delete domains[key];
     } else {
-      domains[host] = isDogEarUrlForHost(host, urlString)
+      domains[key] = isDogEarUrlForKey(key, urlString)
         ? { lastUrl: new URL(urlString).href, updatedAt: Date.now() }
         : { lastUrl: "", updatedAt: 0 };
     }
     return { domains, changed: true };
   }).catch((error) => {
-    logError(`unable to toggle ${host}`, error);
+    logError(`unable to toggle ${key}`, error);
   });
 });
 

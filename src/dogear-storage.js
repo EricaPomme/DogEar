@@ -15,50 +15,83 @@ function createDomainMap() {
 }
 
 /**
- * Normalizes an arbitrary host-like string to a lowercase hostname.
- * Accepts bare hostnames, full URLs, or partial strings and tries to resolve
- * them via the URL parser. Falls back to a safe-host regex for bare names.
- * @param {string} input - Raw host or URL string to normalize.
- * @returns {string} Lowercase hostname, or an empty string if invalid.
+ * Normalizes an arbitrary host-like or path-like string to a domain key.
+ * Host-only keys are bare lowercase hostnames (e.g. `"example.com"`).
+ * Path keys include a normalized pathname with a trailing slash
+ * (e.g. `"example.com/housepets/"`). Accepts bare hostnames, full URLs,
+ * or partial strings and resolves them via the URL parser. Falls back to
+ * a safe-key regex for bare names when URL parsing fails.
+ * @param {string} input - Raw host, URL, or host+path string to normalize.
+ * @returns {string} Normalized domain key, or an empty string if invalid.
  */
-function normalizeHost(input) {
+function normalizeDomainKey(input) {
   const raw = String(input || "").trim().toLowerCase();
   if (!raw) return "";
 
   try {
     const url = raw.includes("://") ? new URL(raw) : new URL(`https://${raw}`);
-    return url.hostname;
+    const host = url.hostname;
+    const pathname = url.pathname.replace(/\/+$/, "");
+    return pathname ? `${host}${pathname}/` : host;
   } catch {
-    return SAFE_HOST_RE.test(raw) ? raw : "";
+    if (SAFE_HOST_RE.test(raw)) return raw;
+    const slashIndex = raw.indexOf("/");
+    if (slashIndex > 0) {
+      const host = raw.slice(0, slashIndex);
+      const path = raw.slice(slashIndex).replace(/\/+$/, "");
+      if (SAFE_HOST_RE.test(host) && /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/i.test(path)) {
+        return `${host}${path}/`;
+      }
+    }
+    return "";
   }
 }
 
 /**
- * Returns true when a URL represents a bare root (pathname is `/` with no
- * query string or hash fragment).
+ * Returns true when a URL represents the bare root for a given domain key.
+ * For host-only keys the bare root is pathname `/`. For path keys it is the
+ * key's path with or without a trailing slash. The URL must have no query
+ * string or hash fragment.
  * @param {URL} url - Already-parsed URL object.
+ * @param {string} key - Normalized domain key.
  * @returns {boolean}
  */
-function isBareRoot(url) {
-  return url.pathname === "/" && url.search === "" && url.hash === "";
+function isBareRootForKey(url, key) {
+  if (url.search !== "" || url.hash !== "") return false;
+  const slashIndex = key.indexOf("/");
+  if (slashIndex === -1) return url.pathname === "/";
+  const keyPath = key.slice(slashIndex);
+  const pathname = url.pathname.replace(/\/+$/, "");
+  const normalizedKeyPath = keyPath.replace(/\/+$/, "");
+  return pathname === normalizedKeyPath;
 }
 
 /**
- * Returns true when `urlString` is a valid http/https URL whose normalized
- * hostname matches `host` and is not a bare root.
- * @param {string} host - Normalized (lowercase) hostname to compare against.
+ * Returns true when `urlString` is a valid http/https URL that belongs to
+ * the tracked domain key and is not a bare root for that key.
+ * @param {string} key - Normalized domain key to compare against.
  * @param {string} urlString - URL string to validate.
  * @returns {boolean}
  */
-function isDogEarUrlForHost(host, urlString) {
+function isDogEarUrlForKey(key, urlString) {
   if (!urlString) return false;
 
   try {
     const url = new URL(urlString);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (isBareRootForKey(url, key)) return false;
+
+    const slashIndex = key.indexOf("/");
+    if (slashIndex === -1) {
+      return normalizeDomainKey(url.hostname) === key;
+    }
+    const keyHost = key.slice(0, slashIndex);
+    const keyPath = key.slice(slashIndex).replace(/\/+$/, "");
     return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      normalizeHost(url.hostname) === host &&
-      !isBareRoot(url)
+      normalizeDomainKey(url.hostname) === keyHost &&
+      (url.pathname === key.slice(slashIndex) ||
+        url.pathname === keyPath ||
+        url.pathname.startsWith(keyPath + "/"))
     );
   } catch {
     return false;
@@ -66,14 +99,14 @@ function isDogEarUrlForHost(host, urlString) {
 }
 
 /**
- * Validates a single domain entry object for the given host.
+ * Validates a single domain entry object for the given key.
  * Checks shape, numeric constraints, and that `lastUrl` is a valid dog-ear
- * URL for the host (or empty with updatedAt === 0).
- * @param {string} host - Normalized hostname the entry belongs to.
+ * URL for the key (or empty with updatedAt === 0).
+ * @param {string} key - Normalized domain key the entry belongs to.
  * @param {unknown} entry - Value to validate.
  * @returns {boolean}
  */
-function isValidDomainEntry(host, entry) {
+function isValidDomainEntry(key, entry) {
   if (
     !entry ||
     typeof entry !== "object" ||
@@ -87,7 +120,7 @@ function isValidDomainEntry(host, entry) {
   }
 
   if (!entry.lastUrl) return entry.updatedAt === 0;
-  return isDogEarUrlForHost(host, entry.lastUrl);
+  return isDogEarUrlForKey(key, entry.lastUrl);
 }
 
 /**
@@ -110,11 +143,11 @@ function normalizeDomains(value, { skipInvalid = false } = {}) {
   const domains = createDomainMap();
   let skippedCount = 0;
 
-  for (const [rawHost, entry] of Object.entries(value)) {
-    const host = normalizeHost(rawHost);
-    if (!host || !isValidDomainEntry(host, entry)) {
+  for (const [rawKey, entry] of Object.entries(value)) {
+    const key = normalizeDomainKey(rawKey);
+    if (!key || !isValidDomainEntry(key, entry)) {
       if (!skipInvalid) {
-        throw new Error(`Invalid DogEar entry for "${rawHost}".`);
+        throw new Error(`Invalid DogEar entry for "${rawKey}".`);
       }
       skippedCount += 1;
       continue;
@@ -124,9 +157,9 @@ function normalizeDomains(value, { skipInvalid = false } = {}) {
       lastUrl: entry.lastUrl,
       updatedAt: entry.updatedAt,
     };
-    const current = domains[host];
+    const current = domains[key];
     if (!current || normalizedEntry.updatedAt >= current.updatedAt) {
-      domains[host] = normalizedEntry;
+      domains[key] = normalizedEntry;
     }
   }
 
@@ -458,11 +491,58 @@ async function decodeFileImport(text) {
   return parseExportObject(JSON.parse(raw));
 }
 
+/**
+ * Finds the most specific (longest) domain key in `domains` that matches
+ * the given URL. For host-only keys, matches by hostname. For path keys,
+ * matches by hostname + pathname prefix. Returns `null` when no key matches.
+ * @param {Object} domains - Normalized null-prototype domain map.
+ * @param {string} urlString - URL string to match against.
+ * @returns {string|null} The matching key, or `null`.
+ */
+function findMatchingKey(domains, urlString) {
+  if (!urlString) return null;
+  try {
+    const url = new URL(urlString);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+
+    const hostname = url.hostname;
+    const hostnameSlash = `${hostname}/`;
+    const pathname = url.pathname;
+    let best = null;
+
+    for (const keyStr of Object.keys(domains)) {
+      if (keyStr !== hostname && !keyStr.startsWith(hostnameSlash)) continue;
+
+      const slashIndex = keyStr.indexOf("/");
+      if (slashIndex === -1) {
+        if (!best || keyStr.length > best.length) best = keyStr;
+      } else {
+        const keyHost = keyStr.slice(0, slashIndex);
+        const keyPath = keyStr.slice(slashIndex).replace(/\/+$/, "");
+        if (
+          normalizeDomainKey(hostname) === keyHost &&
+          (pathname === keyStr.slice(slashIndex) ||
+            pathname === keyPath ||
+            pathname.startsWith(keyPath + "/"))
+        ) {
+          if (!best || keyStr.length > best.length) best = keyStr;
+        }
+      }
+    }
+
+    return best;
+  } catch {
+    return null;
+  }
+}
+
 export {
   MAX_IMPORT_BYTES,
   createDomainMap,
-  normalizeHost,
-  isDogEarUrlForHost,
+  normalizeDomainKey,
+  isDogEarUrlForKey,
+  isBareRootForKey,
+  findMatchingKey,
   normalizeDomains,
   getDomains,
   setDomains,

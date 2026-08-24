@@ -5,7 +5,7 @@ import {
   decodeImport,
   encodeExportObject,
   getDomains,
-  normalizeHost,
+  normalizeDomainKey,
   onDomainsChanged,
 } from "./dogear-storage.js";
 
@@ -14,7 +14,7 @@ const tbody = document.getElementById("domains-body");
 const statusEl = document.getElementById("status");
 const exportOutput = document.getElementById("export-output");
 const exportJson = document.getElementById("export-json");
-const removedHosts = new Set();
+const removedKeys = new Set();
 
 let sortField = "domain";
 let sortAscending = true;
@@ -137,24 +137,24 @@ function setInputValidity(input, valid) {
 }
 
 /**
- * Appends a new row to the domain table for the given host and entry. Wires
- * up Delete and (when `host` is non-empty) Clear action buttons.
- * @param {string} host - Hostname for the row, or `""` for a blank new row.
+ * Appends a new row to the domain table for the given key and entry. Wires
+ * up Delete and (when `key` is non-empty) Clear action buttons.
+ * @param {string} key - Domain key for the row, or `""` for a blank new row.
  * @param {{ lastUrl: string, updatedAt: number }} entry - Domain entry data.
  * @param {{ markAsDirty?: boolean }} [options]
  *   - `markAsDirty` - When true, sets the dirty flag after adding the row.
  */
-function addRow(host, entry, { markAsDirty = false } = {}) {
+function addRow(key, entry, { markAsDirty = false } = {}) {
   const row = document.createElement("tr");
-  row.dataset.originalHost = host || "";
+  row.dataset.originalKey = key || "";
   row.dataset.updatedAt = (entry && entry.updatedAt) || 0;
   row.dataset.cleared = "false";
 
   const domainCell = document.createElement("td");
   const domainInput = document.createElement("input");
   domainInput.type = "text";
-  domainInput.value = host || "";
-  domainInput.placeholder = "example.com";
+  domainInput.value = key || "";
+  domainInput.placeholder = "example.com or example.com/path/";
   domainInput.setAttribute("aria-label", "Tracked domain");
   domainInput.setAttribute("aria-invalid", "false");
   domainInput.addEventListener("input", () => {
@@ -188,14 +188,14 @@ function addRow(host, entry, { markAsDirty = false } = {}) {
   deleteButton.type = "button";
   deleteButton.textContent = "Delete";
   deleteButton.addEventListener("click", () => {
-    const originalHost = row.dataset.originalHost;
-    if (originalHost) removedHosts.add(originalHost);
+    const originalKey = row.dataset.originalKey;
+    if (originalKey) removedKeys.add(originalKey);
     row.remove();
     markDirty();
   });
   actionsCell.appendChild(deleteButton);
 
-  if (host) {
+  if (key) {
     const clearButton = document.createElement("button");
     clearButton.type = "button";
     clearButton.textContent = "Clear";
@@ -217,20 +217,20 @@ function addRow(host, entry, { markAsDirty = false } = {}) {
 }
 
 /**
- * Replaces the table body with rows built from `domains`, clears removed-host
+ * Replaces the table body with rows built from `domains`, clears removed-key
  * tracking, resets the dirty flag, and sorts the result.
  * @param {Object | null} domains - Domain map to render, or `null` for empty.
  */
 function render(domains) {
   tbody.innerHTML = "";
-  removedHosts.clear();
+  removedKeys.clear();
   dirty = false;
 
   const entries = Object.entries(domains || {});
   if (!entries.length) {
     addRow("", { lastUrl: "", updatedAt: 0 });
   } else {
-    entries.forEach(([host, entry]) => addRow(host, entry));
+    entries.forEach(([key, entry]) => addRow(key, entry));
   }
   sortRows();
 }
@@ -263,53 +263,53 @@ async function sendMutation(operation, payload) {
 
 /**
  * Reads the current table state and produces the payload for an `applyOptions`
- * mutation. Validates inputs, normalizes hostnames, detects duplicates, and
- * collects the set of hosts to remove.
- * @returns {{ payload: { rows: Array<{ host: string, originalHost: string,
- *   clear: boolean }>, removedHosts: string[] } }}
+ * mutation. Validates inputs, normalizes domain keys, detects duplicates, and
+ * collects the set of keys to remove.
+ * @returns {{ payload: { rows: Array<{ key: string, originalKey: string,
+ *   clear: boolean }>, removedKeys: string[] } }}
  * @throws {Error} When one or more rows contain invalid or duplicate domains.
  */
 function collectOptionsMutation() {
   const rows = Array.from(tbody.querySelectorAll("tr"));
   const candidates = [];
-  const hostsToRows = new Map();
-  const pendingRemovedHosts = new Set(removedHosts);
+  const keysToRows = new Map();
+  const pendingRemovedKeys = new Set(removedKeys);
   let invalidCount = 0;
 
   for (const row of rows) {
     const input = row.querySelector('input[type="text"]');
     const rawValue = input.value.trim();
-    const originalHost = row.dataset.originalHost || "";
+    const originalKey = row.dataset.originalKey || "";
 
     if (!rawValue) {
       setInputValidity(input, true);
-      if (originalHost) pendingRemovedHosts.add(originalHost);
+      if (originalKey) pendingRemovedKeys.add(originalKey);
       continue;
     }
 
-    const host = normalizeHost(rawValue);
-    if (!host) {
+    const key = normalizeDomainKey(rawValue);
+    if (!key) {
       setInputValidity(input, false);
       invalidCount += 1;
       continue;
     }
 
-    input.value = host;
+    input.value = key;
     setInputValidity(input, true);
     const candidate = {
       input,
-      host,
-      originalHost,
+      key,
+      originalKey,
       clear: row.dataset.cleared === "true",
     };
     candidates.push(candidate);
 
-    const matchingRows = hostsToRows.get(host) || [];
+    const matchingRows = keysToRows.get(key) || [];
     matchingRows.push(candidate);
-    hostsToRows.set(host, matchingRows);
+    keysToRows.set(key, matchingRows);
   }
 
-  for (const matchingRows of hostsToRows.values()) {
+  for (const matchingRows of keysToRows.values()) {
     if (matchingRows.length < 2) continue;
     invalidCount += matchingRows.length;
     matchingRows.forEach(({ input }) => setInputValidity(input, false));
@@ -323,12 +323,12 @@ function collectOptionsMutation() {
 
   return {
     payload: {
-      rows: candidates.map(({ host, originalHost, clear }) => ({
-        host,
-        originalHost,
+      rows: candidates.map(({ key, originalKey, clear }) => ({
+        key,
+        originalKey,
         clear,
       })),
-      removedHosts: Array.from(pendingRemovedHosts),
+      removedKeys: Array.from(pendingRemovedKeys),
     },
   };
 }

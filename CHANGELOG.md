@@ -1,0 +1,37 @@
+# CHANGELOG
+
+## Table of Contents
+
+- [Version 1.1.0](#version-110)
+- [Version 1.0.0](#version-100)
+
+## Version 1.1.0
+
+### Added
+
+- Domain keys now support path-prefix tracking. Entries like
+  `example.com/mysite/` match any URL whose host and pathname start with
+  the key path, allowing per-directory dog-ears on multi-section sites.
+- `findMatchingKey()` resolves the most specific (longest) matching key for a
+  URL, so overlapping path keys are resolved by depth.
+- Context menu "Track this domain" now derives the parent path from the
+  current URL. Visiting `example.com/mysite/myarticle/0001/` offers
+  "Track this Site" for `example.com/mysite/myarticle/`.
+- `normalizeDomainKey()` replaces `normalizeHost()` as the single entry point
+  for domain key normalization, handling both host-only and path-based keys.
+- `isBareRootForKey()` and `isDogEarUrlForKey()` provide key-aware URL
+  validation for redirect decisions and dog-ear recording.
+
+### Changed
+
+- The toolbar action icon now enables when *any* tracked key matches the
+  current URL, including path-prefix keys. A user tracking only path keys
+  will see the disabled icon at `https://example.com/` even when
+  `example.com/foo/` is tracked.
+- `recordNavigation()` now skips bare path roots in addition to bare host
+  roots, so visiting the exact URL a path key was created from no longer
+  overwrites the saved dog-ear.
+
+## Version 1.0.0
+
+Initial release.

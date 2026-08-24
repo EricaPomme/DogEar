@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DogEar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Remembers the last deep page you visited on each opted-in domain and returns you there from the root page.",
   "permissions": ["storage", "tabs", "webNavigation", "contextMenus"],
   "host_permissions": ["<all_urls>"],
