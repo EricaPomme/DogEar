@@ -122,7 +122,10 @@ function sortRows() {
  * @returns {string}
  */
 function formatDate(updatedAt) {
-  return updatedAt ? new Date(updatedAt).toLocaleString() : "";
+  if (!updatedAt) return "";
+  const d = new Date(updatedAt);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 /**

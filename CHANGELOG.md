@@ -2,8 +2,16 @@
 
 ## Table of Contents
 
+- [Version 1.1.1](#version-111)
 - [Version 1.1.0](#version-110)
 - [Version 1.0.0](#version-100)
+
+## Version 1.1.1
+
+### Changed
+
+- Date display in the options page now renders in 24-hour format
+  (`YYYY-MM-DD HH:MM:SS`) instead of locale-dependent formatting.
 
 ## Version 1.1.0
 
