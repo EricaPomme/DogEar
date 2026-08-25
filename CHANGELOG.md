@@ -2,9 +2,25 @@
 
 ## Table of Contents
 
+- [Version 1.2.0](#version-120)
 - [Version 1.1.1](#version-111)
 - [Version 1.1.0](#version-110)
 - [Version 1.0.0](#version-100)
+
+## Version 1.2.0
+
+### Added
+
+- Options page includes a bookmark toggle per tracked domain (`+`/`-`) to
+  create or remove a browser bookmark in a "DogEar" folder, pointing to the
+  key's root URL.
+- Action buttons now have tooltips: "Untrack Site" (Del), "Remove Dog-ear"
+  (Clear), and "Add Bookmark"/"Remove Bookmark" (+/-).
+
+### Changed
+
+- "Delete" button relabelled to "Del" to match the compact actions layout.
+- Action buttons use tighter padding and no inter-button margins.
 
 ## Version 1.1.1
 

@@ -81,20 +81,20 @@ details > summary { cursor: pointer; list-style: revert; margin: 1.2rem 0 0.4rem
 details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid var(--border); padding: 0.4rem; vertical-align: top; }
+th, td { border: 1px solid var(--border); padding: 0.3rem; vertical-align: top; }
 th { text-align: left; background: var(--th-bg); }
 td input[type="text"] {
   width: 100%;
   box-sizing: border-box;
-  padding: 0.3rem;
+  padding: 0.2rem;
   border: 1px solid var(--border);
   background: var(--input-bg);
   color: var(--fg);
 }
 #domains-table th:nth-child(1),
-#domains-table td:nth-child(1) { width: 30%; }
+#domains-table td:nth-child(1) { width: 35%; }
 #domains-table th:nth-child(2),
-#domains-table td:nth-child(2) { width: 70%; }
+#domains-table td:nth-child(2) { width: 40%; }
 #domains-table th:nth-child(3),
 #domains-table td:nth-child(3) { width: 1%; white-space: nowrap; }
 #domains-table th:nth-child(4),
@@ -105,7 +105,8 @@ td input[type="text"] {
   overflow-wrap: anywhere;
 }
 td input[type="text"].invalid { border: 2px solid var(--invalid); }
-.actions-cell button + button { margin-left: 0.35rem; }
+.actions-cell button + button { margin-left: 0; }
+.actions-cell button { padding: 0.25rem 0.5rem; font-size: 0.85rem; }
 .toolbar { margin-top: 0.6rem; display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .section-block { margin-bottom: 1rem; }
 .field-label { display: inline-block; font-size: 0.9rem; color: var(--muted); }

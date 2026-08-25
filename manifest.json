@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "DogEar",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Remembers where you left off on the sites you visit most and returns you there from the root.",
-  "permissions": ["storage", "tabs", "webNavigation", "contextMenus"],
+  "permissions": ["bookmarks", "storage", "tabs", "webNavigation", "contextMenus"],
   "host_permissions": ["<all_urls>"],
   "options_page": "src/options.html",
   "action": {

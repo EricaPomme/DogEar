@@ -129,6 +129,73 @@ function formatDate(updatedAt) {
 }
 
 /**
+ * Converts a normalized domain key to its bare-root HTTPS URL. Host-only keys
+ * receive a trailing slash; path keys already include one.
+ * @param {string} key - Normalized domain key (e.g. `"example.com"` or
+ *   `"example.com/section/page/"`).
+ * @returns {string} Full URL string (e.g. `"https://example.com/section/page/"`).
+ */
+function keyToUrl(key) {
+  return `https://${key}${key.endsWith("/") ? "" : "/"}`;
+}
+
+/**
+ * Finds the "DogEar" bookmarks folder, creating it if it does not exist.
+ * @returns {Promise<browser.bookmarks.BookmarkTreeNode>} The DogEar folder node.
+ */
+async function ensureDogEarFolder() {
+  const results = await browser.bookmarks.search({ title: "DogEar" });
+  const folder = results.find(
+    (node) => node.type === "folder" && node.title === "DogEar"
+  );
+  return folder || browser.bookmarks.create({ title: "DogEar" });
+}
+
+/**
+ * Searches for an existing bookmark in the "DogEar" folder that matches the
+ * bare-root URL for the given domain key.
+ * @param {string} key - Normalized domain key to search for.
+ * @returns {Promise<browser.bookmarks.BookmarkTreeNode|null>} The matching
+ *   bookmark node, or `null` if not found.
+ */
+async function findBookmarkForKey(key) {
+  const url = keyToUrl(key);
+  const folder = await ensureDogEarFolder();
+  const children = await browser.bookmarks.getChildren(folder.id);
+  return children.find(
+    (node) => node.type === "bookmark" && node.url === url
+  ) || null;
+}
+
+/**
+ * Creates or removes a browser bookmark in the "DogEar" folder for the given
+ * domain key. Toggles the provided button element to reflect the new state.
+ * @param {string} key - Normalized domain key to bookmark.
+ * @param {HTMLButtonElement} button - The button element to update after toggle.
+ */
+async function toggleBookmark(key, button) {
+  try {
+    const existing = await findBookmarkForKey(key);
+
+    if (existing) {
+      await browser.bookmarks.remove(existing.id);
+      button.textContent = "+";
+      button.title = "Add Bookmark";
+      showStatus("Bookmark removed.");
+    } else {
+      const url = keyToUrl(key);
+      const folder = await ensureDogEarFolder();
+      await browser.bookmarks.create({ parentId: folder.id, title: url, url });
+      button.textContent = "-";
+      button.title = "Remove Bookmark";
+      showStatus("Bookmark created.");
+    }
+  } catch (error) {
+    showError("Unable to update bookmark", error);
+  }
+}
+
+/**
  * Toggles the `invalid` CSS class and `aria-invalid` attribute on a domain
  * input to reflect its validation state.
  * @param {HTMLInputElement} input - The input element to update.
@@ -189,7 +256,8 @@ function addRow(key, entry, { markAsDirty = false } = {}) {
 
   const deleteButton = document.createElement("button");
   deleteButton.type = "button";
-  deleteButton.textContent = "Delete";
+  deleteButton.textContent = "Del";
+  deleteButton.title = "Untrack Site";
   deleteButton.addEventListener("click", () => {
     const originalKey = row.dataset.originalKey;
     if (originalKey) removedKeys.add(originalKey);
@@ -202,6 +270,7 @@ function addRow(key, entry, { markAsDirty = false } = {}) {
     const clearButton = document.createElement("button");
     clearButton.type = "button";
     clearButton.textContent = "Clear";
+    clearButton.title = "Remove Dog-ear";
     clearButton.disabled = !entry.lastUrl;
     clearButton.addEventListener("click", () => {
       row.dataset.updatedAt = "0";
@@ -212,6 +281,19 @@ function addRow(key, entry, { markAsDirty = false } = {}) {
       markDirty();
     });
     actionsCell.appendChild(clearButton);
+
+    const bookmarkButton = document.createElement("button");
+    bookmarkButton.type = "button";
+    bookmarkButton.textContent = "+";
+    bookmarkButton.title = "Add Bookmark";
+    bookmarkButton.addEventListener("click", () => toggleBookmark(key, bookmarkButton));
+    findBookmarkForKey(key).then((bookmark) => {
+      if (bookmark) {
+        bookmarkButton.textContent = "-";
+        bookmarkButton.title = "Remove Bookmark";
+      }
+    });
+    actionsCell.appendChild(bookmarkButton);
   }
   row.appendChild(actionsCell);
   tbody.appendChild(row);
