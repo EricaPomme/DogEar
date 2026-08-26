@@ -108,6 +108,8 @@ td input[type="text"].invalid { border: 2px solid var(--invalid); }
 .actions-cell button + button { margin-left: 0; }
 .actions-cell button { padding: 0.25rem 0.5rem; font-size: 0.85rem; }
 .toolbar { margin-top: 0.6rem; display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
+.toolbar-separator { width: 0.75rem; }
+.bookmark-group button + button { margin-left: 0; }
 .section-block { margin-bottom: 1rem; }
 .field-label { display: inline-block; font-size: 0.9rem; color: var(--muted); }
 .file-input { display: none; }

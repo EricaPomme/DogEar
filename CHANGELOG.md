@@ -2,10 +2,19 @@
 
 ## Table of Contents
 
+- [Version 1.2.1](#version-121)
 - [Version 1.2.0](#version-120)
 - [Version 1.1.1](#version-111)
 - [Version 1.1.0](#version-110)
 - [Version 1.0.0](#version-100)
+
+## Version 1.2.1
+
+### Added
+
+- Toolbar below the domain table now includes `+`/`-` buttons for adding or
+  removing bookmarks for all tracked domains at once, separated from the
+  existing buttons by a small gap.
 
 ## Version 1.2.0
 

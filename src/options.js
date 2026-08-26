@@ -498,6 +498,81 @@ document.getElementById("save").addEventListener("click", async () => {
   }
 });
 
+document.getElementById("bookmark-all").addEventListener("click", async () => {
+  try {
+    const folder = await ensureDogEarFolder();
+    const children = await browser.bookmarks.getChildren(folder.id);
+    const existingUrls = new Set(
+      children
+        .filter((node) => node.type === "bookmark")
+        .map((node) => node.url)
+    );
+
+    let added = 0;
+    const rows = document.querySelectorAll("#domains-body tr");
+    for (const row of rows) {
+      const input = row.querySelector("input");
+      const key = input?.value.trim();
+      if (!key) continue;
+
+      const url = keyToUrl(key);
+      if (existingUrls.has(url)) continue;
+
+      await browser.bookmarks.create({ parentId: folder.id, title: url, url });
+      existingUrls.add(url);
+      added++;
+
+      const bookmarkBtn = row.querySelector(".actions-cell button:last-child");
+      if (bookmarkBtn) {
+        bookmarkBtn.textContent = "-";
+        bookmarkBtn.title = "Remove Bookmark";
+      }
+    }
+
+    showStatus(added ? `Added ${added} bookmark${added === 1 ? "" : "s"}.` : "All domains already bookmarked.");
+  } catch (error) {
+    showError("Unable to add bookmarks", error);
+  }
+});
+
+document.getElementById("unbookmark-all").addEventListener("click", async () => {
+  try {
+    const folder = await ensureDogEarFolder();
+    const children = await browser.bookmarks.getChildren(folder.id);
+    const bookmarksByUrl = new Map(
+      children
+        .filter((node) => node.type === "bookmark")
+        .map((node) => [node.url, node])
+    );
+
+    let removed = 0;
+    const rows = document.querySelectorAll("#domains-body tr");
+    for (const row of rows) {
+      const input = row.querySelector("input");
+      const key = input?.value.trim();
+      if (!key) continue;
+
+      const url = keyToUrl(key);
+      const bookmark = bookmarksByUrl.get(url);
+      if (!bookmark) continue;
+
+      await browser.bookmarks.remove(bookmark.id);
+      bookmarksByUrl.delete(url);
+      removed++;
+
+      const bookmarkBtn = row.querySelector(".actions-cell button:last-child");
+      if (bookmarkBtn) {
+        bookmarkBtn.textContent = "+";
+        bookmarkBtn.title = "Add Bookmark";
+      }
+    }
+
+    showStatus(removed ? `Removed ${removed} bookmark${removed === 1 ? "" : "s"}.` : "No bookmarks to remove.");
+  } catch (error) {
+    showError("Unable to remove bookmarks", error);
+  }
+});
+
 document.getElementById("export").addEventListener("click", async () => {
   try {
     const encoded = await createExport();
