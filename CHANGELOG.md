@@ -2,22 +2,22 @@
 
 ## Table of Contents
 
-- [Version 1.3.0](#version-130)
-- [Version 1.2.2](#version-122)
-- [Version 1.2.1](#version-121)
-- [Version 1.2.0](#version-120)
-- [Version 1.1.1](#version-111)
-- [Version 1.1.0](#version-110)
-- [Version 1.0.0](#version-100)
+- [Version 1.3.0](#version-130---2026-08-26)
+- [Version 1.2.2](#version-122---2026-08-25)
+- [Version 1.2.1](#version-121---2026-08-25)
+- [Version 1.2.0](#version-120---2026-08-24)
+- [Version 1.1.1](#version-111---2026-08-24)
+- [Version 1.1.0](#version-110---2026-08-23)
+- [Version 1.0.0](#version-100---2026-08-18)
 
-## Version 1.3.0
+## Version 1.3.0 - 2026-08-26
 
-### Added
+### Added - 1.3.0
 
 - **Open All** button in the options-page toolbar opens every tracked site in
   new background tabs behind the current tab.
 
-### Changed
+### Changed - 1.3.0
 
 - Options-page toolbar is now a three-column grid: domain management on the
   left, Open All centred, and bulk bookmark buttons on the right.
@@ -28,24 +28,24 @@
   link target.
 - Domain table column widths adjusted to 30/50/15/5.
 
-## Version 1.2.2
+## Version 1.2.2 - 2026-08-25
 
-### Fixed
+### Fixed - 1.2.2
 
 - Clipboard export prefix is now case-insensitive on import, working around
   iOS lowercasing `DOGEAR1:` to `dogear1:` during clipboard copy.
 
-## Version 1.2.1
+## Version 1.2.1 - 2026-08-25
 
-### Added
+### Added - 1.2.1
 
 - Toolbar below the domain table now includes `+`/`-` buttons for adding or
   removing bookmarks for all tracked domains at once, separated from the
   existing buttons by a small gap.
 
-## Version 1.2.0
+## Version 1.2.0 - 2026-08-24
 
-### Added
+### Added - 1.2.0
 
 - Options page includes a bookmark toggle per tracked domain (`+`/`-`) to
   create or remove a browser bookmark in a "DogEar" folder, pointing to the
@@ -53,21 +53,21 @@
 - Action buttons now have tooltips: "Untrack Site" (Del), "Remove Dog-ear"
   (Clear), and "Add Bookmark"/"Remove Bookmark" (+/-).
 
-### Changed
+### Changed - 1.2.0
 
 - "Delete" button relabelled to "Del" to match the compact actions layout.
 - Action buttons use tighter padding and no inter-button margins.
 
-## Version 1.1.1
+## Version 1.1.1 - 2026-08-24
 
-### Changed
+### Changed - 1.1.1
 
 - Date display in the options page now renders in 24-hour format
   (`YYYY-MM-DD HH:MM:SS`) instead of locale-dependent formatting.
 
-## Version 1.1.0
+## Version 1.1.0 - 2026-08-23
 
-### Added
+### Added - 1.1.0
 
 - Domain keys now support path-prefix tracking. Entries like
   `example.com/mysite/` match any URL whose host and pathname start with
@@ -82,9 +82,9 @@
 - `isBareRootForKey()` and `isDogEarUrlForKey()` provide key-aware URL
   validation for redirect decisions and dog-ear recording.
 
-### Changed
+### Changed - 1.1.0
 
-- The toolbar action icon now enables when *any* tracked key matches the
+- The toolbar action icon now enables when _any_ tracked key matches the
   current URL, including path-prefix keys. A user tracking only path keys
   will see the disabled icon at `https://example.com/` even when
   `example.com/foo/` is tracked.
@@ -92,6 +92,8 @@
   roots, so visiting the exact URL a path key was created from no longer
   overwrites the saved dog-ear.
 
-## Version 1.0.0
+## Version 1.0.0 - 2026-08-18
+
+### Initial Release - 1.0.0
 
 Initial release.
