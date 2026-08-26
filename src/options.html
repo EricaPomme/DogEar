@@ -27,17 +27,23 @@
             <tbody id="domains-body"></tbody>
         </table>
     </div>
-    <div class="toolbar">
-        <button id="add-row" type="button">+ Add domain</button>
-        <button id="save" type="button" class="primary">Save</button>
-        <button id="reset" type="button">Discard Changes</button>
-        <span class="toolbar-separator"></span>
-        <span class="bookmark-group">
-            <button id="unbookmark-all" type="button" title="Remove All Bookmarks">-</button>
-            <button id="bookmark-all" type="button" title="Add All Bookmarks">+</button>
+    <div class="toolbar-buttons">
+        <span class="toolbar-left">
+            <button id="add-row" type="button">+ Add domain</button>
+            <button id="save" type="button" class="primary">Save</button>
+            <button id="reset" type="button">Discard Changes</button>
         </span>
-        <span id="status" role="status" aria-live="polite"></span>
+        <span class="toolbar-center">
+            <button id="open-all" type="button">Open All</button>
+        </span>
+        <span class="toolbar-right">
+            <span class="bookmark-group">
+                <button id="unbookmark-all" type="button" title="Remove All Bookmarks">-</button>
+                <button id="bookmark-all" type="button" title="Add All Bookmarks">+</button>
+            </span>
+        </span>
     </div>
+    <span id="status" role="status" aria-live="polite"></span>
 
     <h2>Import</h2>
     <div class="section-block">

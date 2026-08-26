@@ -92,13 +92,13 @@ td input[type="text"] {
   color: var(--fg);
 }
 #domains-table th:nth-child(1),
-#domains-table td:nth-child(1) { width: 35%; }
+#domains-table td:nth-child(1) { width: 30%; }
 #domains-table th:nth-child(2),
-#domains-table td:nth-child(2) { width: 40%; }
+#domains-table td:nth-child(2) { width: 50%; }
 #domains-table th:nth-child(3),
-#domains-table td:nth-child(3) { width: 1%; white-space: nowrap; }
+#domains-table td:nth-child(3) { width: 15%; white-space: nowrap; }
 #domains-table th:nth-child(4),
-#domains-table td:nth-child(4) { width: 1%; white-space: nowrap; }
+#domains-table td:nth-child(4) { width: 5%; white-space: nowrap; }
 .url-cell a {
   color: inherit;
   text-decoration: underline;
@@ -107,6 +107,10 @@ td input[type="text"] {
 td input[type="text"].invalid { border: 2px solid var(--invalid); }
 .actions-cell button + button { margin-left: 0; }
 .actions-cell button { padding: 0.25rem 0.5rem; font-size: 0.85rem; }
+.toolbar-buttons { margin-top: 0.6rem; display: grid; grid-template-columns: 30% 40% 30%; }
+.toolbar-buttons .toolbar-left { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.toolbar-buttons .toolbar-center { display: flex; justify-content: center; }
+.toolbar-buttons .toolbar-right { display: flex; justify-content: flex-end; gap: 0.5rem; align-items: center; }
 .toolbar { margin-top: 0.6rem; display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .toolbar-separator { width: 0.75rem; }
 .bookmark-group button + button { margin-left: 0; }
@@ -132,7 +136,7 @@ summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-#status { margin-left: auto; align-self: center; }
+#status { display: block; margin-top: 0.5rem; min-height: 1.4em; text-align: right; }
 #status.error { color: var(--invalid); font-weight: 600; }
 .hint { color: var(--muted); font-size: 0.9rem; }
 #import-text {
@@ -176,5 +180,4 @@ button.sort-btn:focus-visible {
 @media (max-width: 700px) {
   body { margin-top: 1rem; }
   #domains-table { min-width: 720px; }
-  #status { width: 100%; margin-left: 0; }
 }

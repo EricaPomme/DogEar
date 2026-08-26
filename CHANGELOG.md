@@ -2,12 +2,31 @@
 
 ## Table of Contents
 
+- [Version 1.3.0](#version-130)
 - [Version 1.2.2](#version-122)
 - [Version 1.2.1](#version-121)
 - [Version 1.2.0](#version-120)
 - [Version 1.1.1](#version-111)
 - [Version 1.1.0](#version-110)
 - [Version 1.0.0](#version-100)
+
+## Version 1.3.0
+
+### Added
+
+- **Open All** button in the options-page toolbar opens every tracked site in
+  new background tabs behind the current tab.
+
+### Changed
+
+- Options-page toolbar is now a three-column grid: domain management on the
+  left, Open All centred, and bulk bookmark buttons on the right.
+- Status message moved to its own line below the toolbar, right-aligned, with
+  a minimum height to prevent layout shift when messages appear.
+- Dog-ear link text in the Last URL column now shows only the path remainder
+  after the tracked key, reducing visual clutter. The full URL remains the
+  link target.
+- Domain table column widths adjusted to 30/50/15/5.
 
 ## Version 1.2.2
 

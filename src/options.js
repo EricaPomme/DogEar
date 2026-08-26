@@ -239,7 +239,11 @@ function addRow(key, entry, { markAsDirty = false } = {}) {
   if (entry && entry.lastUrl) {
     const link = document.createElement("a");
     link.href = entry.lastUrl;
-    link.textContent = entry.lastUrl;
+    const prefix = `https://${key}`;
+    const remainder = entry.lastUrl.startsWith(prefix)
+      ? entry.lastUrl.slice(prefix.length)
+      : "";
+    link.textContent = remainder || "/";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     urlCell.appendChild(link);
@@ -570,6 +574,29 @@ document.getElementById("unbookmark-all").addEventListener("click", async () => 
     showStatus(removed ? `Removed ${removed} bookmark${removed === 1 ? "" : "s"}.` : "No bookmarks to remove.");
   } catch (error) {
     showError("Unable to remove bookmarks", error);
+  }
+});
+
+document.getElementById("open-all").addEventListener("click", async () => {
+  try {
+    const domains = await getDomains();
+    const keys = Object.keys(domains);
+    if (!keys.length) {
+      showStatus("No tracked sites to open.");
+      return;
+    }
+
+    const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+    let index = activeTab ? activeTab.index + 1 : undefined;
+
+    for (const key of keys) {
+      await browser.tabs.create({ url: keyToUrl(key), index, active: false });
+      if (index !== undefined) index++;
+    }
+
+    showStatus(`Opened ${keys.length} site${keys.length === 1 ? "" : "s"}.`);
+  } catch (error) {
+    showError("Unable to open sites", error);
   }
 });
 

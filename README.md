@@ -19,6 +19,7 @@ DogEar is a Manifest V3 WebExtension that gives each opted-in hostname a "dog-ea
 - Records top-level `http` and `https` navigations, including history-state and fragment-only updates
 - Redirects bare-root visits only
 - Options page for adding, editing, removing, clearing, and sorting tracked hosts
+- Bulk **Open All** button opens every tracked site in background tabs
 - Checksum-verified clipboard and JSON file import and export
 - No content scripts, remote services, or runtime dependencies
 
@@ -39,6 +40,7 @@ The options page contains one row per tracked host:
 - **Add domain** creates a new row. Save the row with a hostname such as `example.com`.
 - **Save** validates and normalises the table, then applies its changes to the latest stored state. Blank new rows are ignored; invalid or duplicate rows must be corrected before Save can complete.
 - **Discard Changes** reloads the last saved state.
+- **Open All** opens every tracked site in new background tabs.
 - **Delete** removes a host when the next save is completed.
 - **Clear** marks the saved URL for removal on the next save, so you can undo it before committing.
 - **Domain** and **Last update** headers sort the table.
