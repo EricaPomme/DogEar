@@ -459,7 +459,7 @@ async function encodeExportObject(exportObject) {
  */
 async function decodeImport(text) {
   const raw = String(text || "").trim();
-  if (!raw.startsWith(EXPORT_PREFIX)) {
+  if (!raw.toUpperCase().startsWith(EXPORT_PREFIX)) {
     throw new Error("Invalid export format.");
   }
 

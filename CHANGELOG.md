@@ -2,11 +2,19 @@
 
 ## Table of Contents
 
+- [Version 1.2.2](#version-122)
 - [Version 1.2.1](#version-121)
 - [Version 1.2.0](#version-120)
 - [Version 1.1.1](#version-111)
 - [Version 1.1.0](#version-110)
 - [Version 1.0.0](#version-100)
+
+## Version 1.2.2
+
+### Fixed
+
+- Clipboard export prefix is now case-insensitive on import, working around
+  iOS lowercasing `DOGEAR1:` to `dogear1:` during clipboard copy.
 
 ## Version 1.2.1
 
