@@ -12,6 +12,7 @@ DogEar is a Manifest V3 WebExtension that gives each opted-in hostname a "dog-ea
 - [Browser compatibility](#browser-compatibility)
 - [Permissions and privacy](#permissions-and-privacy)
 - [Credits](#credits)
+- [Technical errata](#technical-errata)
 
 ## Features
 
@@ -37,7 +38,7 @@ A bare root is exactly `/` with no query string or fragment, such as `https://ex
 
 The options page contains one row per tracked host:
 
-- **Add domain** creates a new row. Save the row with a hostname such as `example.com`.
+- **Add Site** creates a new row. Save the row with a hostname such as `example.com`.
 - **Save** validates and normalises the table, then applies its changes to the latest stored state. Blank new rows are ignored; invalid or duplicate rows must be corrected before Save can complete.
 - **Discard Changes** reloads the last saved state.
 - **Open All** opens every tracked site in new background tabs.
@@ -101,6 +102,21 @@ Safari packaging/support is not yet verified in this repository.
 - `<all_urls>` allows navigation observation across possible hosts; DogEar records URLs only for hosts you explicitly add.
 
 DogEar has no content scripts and makes no network requests of its own. Saved URLs remain in the browser profile unless you explicitly export or copy them.
+
+## Technical errata
+
+### Domain key types
+
+DogEar stores tracked entries under **domain keys** in a flat map. There are two key variants distinguished by the presence of a slash:
+
+- **Host-only key** (`"example.com"`) - Matches the bare root of that hostname only. The key is a bare lowercase hostname with no trailing slash.
+- **Path key** (`"example.com/foo/bar/"`) - Matches any URL whose host and pathname start with the key's path prefix. The key is a lowercase hostname followed by a normalised pathname with a trailing slash.
+
+The slash is the delimiter between host and path. `parseKey()` in `dogear-storage.js` splits on the first `/` to extract the two components. Host-only keys have no slash; path keys always have one.
+
+### Trailing-slash asymmetry
+
+Stored keys always end with a trailing slash for path entries (e.g. `"example.com/foo/bar/"`), but `URL.pathname` from the browser's URL constructor never includes a trailing slash (e.g. `/foo/bar`). Matching functions account for this by comparing the pathname against the key's path in three forms: with trailing slash, without trailing slash, and as a prefix for deeper paths.
 
 ## Credits
 

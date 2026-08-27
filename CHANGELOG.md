@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Version 1.4.0](#version-140---2026-08-26)
 - [Version 1.3.0](#version-130---2026-08-26)
 - [Version 1.2.2](#version-122---2026-08-25)
 - [Version 1.2.1](#version-121---2026-08-25)
@@ -9,6 +10,26 @@
 - [Version 1.1.1](#version-111---2026-08-24)
 - [Version 1.1.0](#version-110---2026-08-23)
 - [Version 1.0.0](#version-100---2026-08-18)
+
+## Version 1.4.0 - 2026-08-26
+
+### Added - 1.4.0
+
+- Site toolbar now sticks to the bottom of the viewport while scrolling
+  through the domain table, then rejoins normal flow once the table scrolls
+  out of view.
+- Clicking **Add Site** scrolls the new row into view and focuses its domain
+  input when the row is not already visible.
+- Technical errata section in the README documenting domain key types and
+  trailing-slash asymmetry.
+
+### Changed - 1.4.0
+
+- "Add domain" button relabelled to **Add Site** for clarity.
+- Domain key parsing refactored into shared `parseKey()` and
+  `keyMatchesPath()` helpers in `dogear-storage.js`, removing duplicated
+  slash-handling logic from `isBareRootForKey`, `isDogEarUrlForKey`,
+  `findMatchingKey`, and the context-menu label code.
 
 ## Version 1.3.0 - 2026-08-26
 
