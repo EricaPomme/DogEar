@@ -8,6 +8,7 @@ import {
   normalizeDomains,
   normalizeDomainKey,
   onDomainsChanged,
+  parseKey,
   setDomains,
 } from "./dogear-storage.js";
 
@@ -337,11 +338,11 @@ async function updateToggleMenuText(tab, domains = null) {
 
   const currentDomains = domains || await ensureDomainsCache();
   const tracked = Object.hasOwn(currentDomains, key);
-  const isPath = key.indexOf("/") !== -1;
+  const { isPathKey } = parseKey(key);
   await browser.contextMenus.update(TOGGLE_MENU_ID, {
     title: tracked
-      ? isPath ? "Untrack this Site" : "Untrack this domain"
-      : isPath ? "Track this Site" : "Track this domain",
+      ? isPathKey ? "Untrack this Site" : "Untrack this domain"
+      : isPathKey ? "Track this Site" : "Track this domain",
     enabled: true,
   });
 }

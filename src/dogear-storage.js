@@ -18,7 +18,7 @@ function createDomainMap() {
  * Normalizes an arbitrary host-like or path-like string to a domain key.
  * Host-only keys are bare lowercase hostnames (e.g. `"example.com"`).
  * Path keys include a normalized pathname with a trailing slash
- * (e.g. `"example.com/housepets/"`). Accepts bare hostnames, full URLs,
+ * (e.g. `"example.com/foo/bar/"`). Accepts bare hostnames, full URLs,
  * or partial strings and resolves them via the URL parser. Falls back to
  * a safe-key regex for bare names when URL parsing fails.
  * @param {string} input - Raw host, URL, or host+path string to normalize.
@@ -48,6 +48,38 @@ function normalizeDomainKey(input) {
 }
 
 /**
+ * Splits a normalized domain key into its host and path components.
+ * Host-only keys return an empty path string.
+ * @param {string} key - Normalized domain key.
+ * @returns {{ host: string, path: string, isPathKey: boolean }}
+ */
+function parseKey(key) {
+  const slashIndex = key.indexOf("/");
+  if (slashIndex === -1) return { host: key, path: "", isPathKey: false };
+  return {
+    host: key.slice(0, slashIndex),
+    path: key.slice(slashIndex).replace(/\/+$/, ""),
+    isPathKey: true,
+  };
+}
+
+/**
+ * Tests whether a URL's pathname matches a key's path prefix.
+ * Handles trailing-slash asymmetry between stored keys (always slashed)
+ * and URL pathnames (never slashed by the URL parser).
+ * @param {URL} url - Already-parsed URL object.
+ * @param {string} keyPath - Key path with trailing slash already stripped.
+ * @returns {boolean}
+ */
+function keyMatchesPath(url, keyPath) {
+  return (
+    url.pathname === keyPath + "/" ||
+    url.pathname === keyPath ||
+    url.pathname.startsWith(keyPath + "/")
+  );
+}
+
+/**
  * Returns true when a URL represents the bare root for a given domain key.
  * For host-only keys the bare root is pathname `/`. For path keys it is the
  * key's path with or without a trailing slash. The URL must have no query
@@ -58,12 +90,10 @@ function normalizeDomainKey(input) {
  */
 function isBareRootForKey(url, key) {
   if (url.search !== "" || url.hash !== "") return false;
-  const slashIndex = key.indexOf("/");
-  if (slashIndex === -1) return url.pathname === "/";
-  const keyPath = key.slice(slashIndex);
+  const { path } = parseKey(key);
+  if (!path) return url.pathname === "/";
   const pathname = url.pathname.replace(/\/+$/, "");
-  const normalizedKeyPath = keyPath.replace(/\/+$/, "");
-  return pathname === normalizedKeyPath;
+  return pathname === path;
 }
 
 /**
@@ -81,18 +111,8 @@ function isDogEarUrlForKey(key, urlString) {
     if (url.protocol !== "http:" && url.protocol !== "https:") return false;
     if (isBareRootForKey(url, key)) return false;
 
-    const slashIndex = key.indexOf("/");
-    if (slashIndex === -1) {
-      return normalizeDomainKey(url.hostname) === key;
-    }
-    const keyHost = key.slice(0, slashIndex);
-    const keyPath = key.slice(slashIndex).replace(/\/+$/, "");
-    return (
-      normalizeDomainKey(url.hostname) === keyHost &&
-      (url.pathname === key.slice(slashIndex) ||
-        url.pathname === keyPath ||
-        url.pathname.startsWith(keyPath + "/"))
-    );
+    const { host, path } = parseKey(key);
+    return normalizeDomainKey(url.hostname) === host && keyMatchesPath(url, path);
   } catch {
     return false;
   }
@@ -507,27 +527,16 @@ function findMatchingKey(domains, urlString) {
 
     const hostname = url.hostname;
     const hostnameSlash = `${hostname}/`;
-    const pathname = url.pathname;
     let best = null;
 
     for (const keyStr of Object.keys(domains)) {
       if (keyStr !== hostname && !keyStr.startsWith(hostnameSlash)) continue;
 
-      const slashIndex = keyStr.indexOf("/");
-      if (slashIndex === -1) {
-        if (!best || keyStr.length > best.length) best = keyStr;
-      } else {
-        const keyHost = keyStr.slice(0, slashIndex);
-        const keyPath = keyStr.slice(slashIndex).replace(/\/+$/, "");
-        if (
-          normalizeDomainKey(hostname) === keyHost &&
-          (pathname === keyStr.slice(slashIndex) ||
-            pathname === keyPath ||
-            pathname.startsWith(keyPath + "/"))
-        ) {
-          if (!best || keyStr.length > best.length) best = keyStr;
-        }
-      }
+      const { host, path } = parseKey(keyStr);
+      const matches = path
+        ? normalizeDomainKey(hostname) === host && keyMatchesPath(url, path)
+        : true;
+      if (matches && (!best || keyStr.length > best.length)) best = keyStr;
     }
 
     return best;
@@ -540,6 +549,7 @@ export {
   MAX_IMPORT_BYTES,
   createDomainMap,
   normalizeDomainKey,
+  parseKey,
   isDogEarUrlForKey,
   isBareRootForKey,
   findMatchingKey,
