@@ -480,6 +480,20 @@ document.querySelectorAll(".sort-btn").forEach((button) => {
 
 document.getElementById("add-row").addEventListener("click", () => {
   addRow("", { lastUrl: "", updatedAt: 0 }, { markAsDirty: true });
+  const tbody = document.getElementById("domains-body");
+  const newRow = tbody.lastElementChild;
+  if (newRow) {
+    newRow.scrollIntoView({ block: "nearest" });
+    const toolbar = document.querySelector(".toolbar-buttons");
+    if (toolbar) {
+      const rowRect = newRow.getBoundingClientRect();
+      const toolbarRect = toolbar.getBoundingClientRect();
+      if (rowRect.bottom > toolbarRect.top) {
+        window.scrollBy(0, rowRect.bottom - toolbarRect.top + 4);
+      }
+    }
+    newRow.querySelector("input")?.focus();
+  }
 });
 
 document.getElementById("reset").addEventListener("click", async () => {

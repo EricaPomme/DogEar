@@ -79,6 +79,7 @@ h3 { margin: 1.2rem 0 0.4rem; font-size: 1rem; color: var(--subtext1); }
 h3.details-h3 { display: inline; margin: 0; }
 details > summary { cursor: pointer; list-style: revert; margin: 1.2rem 0 0.4rem; }
 details > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sites-section { position: relative; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid var(--border); padding: 0.3rem; vertical-align: top; }
@@ -107,7 +108,15 @@ td input[type="text"] {
 td input[type="text"].invalid { border: 2px solid var(--invalid); }
 .actions-cell button + button { margin-left: 0; }
 .actions-cell button { padding: 0.25rem 0.5rem; font-size: 0.85rem; }
-.toolbar-buttons { margin-top: 0.6rem; display: grid; grid-template-columns: 30% 40% 30%; }
+.toolbar-buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--bg);
+  padding: 0.4rem 0;
+  display: grid;
+  grid-template-columns: 30% 40% 30%;
+}
 .toolbar-buttons .toolbar-left { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .toolbar-buttons .toolbar-center { display: flex; justify-content: center; }
 .toolbar-buttons .toolbar-right { display: flex; justify-content: flex-end; gap: 0.5rem; align-items: center; }
