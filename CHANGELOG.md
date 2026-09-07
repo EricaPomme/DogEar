@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Version 1.5.0](#version-150---2026-09-07)
 - [Version 1.4.0](#version-140---2026-08-26)
 - [Version 1.3.0](#version-130---2026-08-26)
 - [Version 1.2.2](#version-122---2026-08-25)
@@ -10,6 +11,30 @@
 - [Version 1.1.1](#version-111---2026-08-24)
 - [Version 1.1.0](#version-110---2026-08-23)
 - [Version 1.0.0](#version-100---2026-08-18)
+
+## Version 1.5.0 - 2026-09-07
+
+### Added - 1.5.0
+
+- Responsive card layout for the sites table on viewports up to 768px wide
+  (iPad Mini portrait): each tracked site renders as a card with the domain
+  input and action buttons on the first row and the last URL and last update
+  timestamp on the second. The column header row is hidden on mobile, where a
+  list of cards replaces the table.
+- The Last URL cell now shows a `/` fallback link to the tracked key's root
+  when the site has no dog ear, including immediately after clicking
+  **Clear**.
+- Explicit ARIA roles on the domain table, rows, and cells keep the table
+  semantics intact when the card layout changes the display values of table
+  elements.
+
+### Changed - 1.5.0
+
+- Sorting moved from clickable column headers to a right-aligned
+  **Sort by:** combo box with four options: Site (A -> Z), Site (Z -> A),
+  Last Visit (Older -> Newer), and Last Visit (Newer -> Older). The selected
+  sort order persists across saves, imports, and discards.
+- First column header relabelled from "Domain" to "Site" in all views.
 
 ## Version 1.4.0 - 2026-08-26
 
