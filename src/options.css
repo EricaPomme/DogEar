@@ -140,6 +140,7 @@ button.primary { background: var(--button-primary-bg); color: var(--button-prima
 button.primary:hover { background: var(--button-primary-hover-bg); border-color: var(--button-primary-hover-bg); }
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--focus);
@@ -173,20 +174,70 @@ summary:focus-visible {
   margin-top: 0.6rem;
   background: var(--panel-bg);
 }
-button.sort-btn {
-  all: unset;
-  cursor: pointer;
-  font-weight: 600;
-  white-space: nowrap;
+.sort-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
 }
-button.sort-btn:hover { text-decoration: underline; }
-button.sort-btn:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.sort-controls label { color: var(--muted); font-size: 0.9rem; }
+.sort-controls select {
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--fg);
 }
-.sort-indicator { font-size: 0.75em; }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
   body { margin-top: 1rem; }
-  #domains-table { min-width: 720px; }
+
+  /* Site table becomes a list of cards: row 1 = domain + actions,
+     row 2 = last URL + last update. The column header row is hidden;
+     sorting is handled by the Sort by combo box above the table. */
+  .table-scroll { overflow-x: visible; }
+  #domains-table { display: block; }
+  #domains-table thead { display: none; }
+  #domains-table tbody { display: block; }
+  #domains-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "domain actions"
+      "url    updated";
+    gap: 0.5rem;
+    border: 1px solid var(--border);
+    background: var(--panel-bg);
+    padding: 0.6rem;
+    margin-bottom: 0.6rem;
+  }
+  #domains-table tbody tr:last-child { margin-bottom: 0; }
+  #domains-table td { border: 0; padding: 0; }
+  #domains-table td:nth-child(1) {
+    display: block;
+    grid-area: domain;
+    width: auto;
+    min-width: 0;
+  }
+  #domains-table td:nth-child(2) {
+    display: block;
+    grid-area: url;
+    width: auto;
+    min-width: 0;
+    align-self: center;
+  }
+  #domains-table td:nth-child(3) {
+    display: block;
+    grid-area: updated;
+    width: auto;
+    text-align: right;
+  }
+  #domains-table td:nth-child(4) {
+    display: flex;
+    grid-area: actions;
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
 }

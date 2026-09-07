@@ -13,19 +13,26 @@
 
     <h2>Sites</h2>
     <div class="sites-section">
+        <div class="sort-controls">
+            <label for="sort-select">Sort by:</label>
+            <select id="sort-select">
+                <option value="domain-asc">Site (A -&gt; Z)</option>
+                <option value="domain-desc">Site (Z -&gt; A)</option>
+                <option value="updated-asc">Last Visit (Older -&gt; Newer)</option>
+                <option value="updated-desc">Last Visit (Newer -&gt; Older)</option>
+            </select>
+        </div>
         <div class="table-scroll">
-            <table id="domains-table">
-                <thead>
-                    <tr>
-                        <th scope="col" aria-sort="ascending"><button type="button" class="sort-btn"
-                                data-field="domain">Domain <span class="sort-indicator"></span></button></th>
-                        <th scope="col">Last URL</th>
-                        <th scope="col" aria-sort="none"><button type="button" class="sort-btn"
-                                data-field="updated">Last update <span class="sort-indicator"></span></button></th>
-                        <th scope="col">Actions</th>
+            <table id="domains-table" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Site</th>
+                        <th scope="col" role="columnheader">Last URL</th>
+                        <th scope="col" role="columnheader">Last update</th>
+                        <th scope="col" role="columnheader">Actions</th>
                     </tr>
                 </thead>
-                <tbody id="domains-body"></tbody>
+                <tbody id="domains-body" role="rowgroup"></tbody>
             </table>
         </div>
         <div class="toolbar-buttons">

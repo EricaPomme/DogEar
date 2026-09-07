@@ -14,6 +14,7 @@ const tbody = document.getElementById("domains-body");
 const statusEl = document.getElementById("status");
 const exportOutput = document.getElementById("export-output");
 const exportJson = document.getElementById("export-json");
+const sortSelect = document.getElementById("sort-select");
 const removedKeys = new Set();
 
 let sortField = "domain";
@@ -69,28 +70,8 @@ function markDirty() {
 }
 
 /**
- * Updates the sort-indicator glyphs and `aria-sort` attributes on all column
- * headers to reflect the current `sortField` and `sortAscending` state.
- */
-function updateSortIndicators() {
-  document.querySelectorAll(".sort-btn").forEach((button) => {
-    const active = button.dataset.field === sortField;
-    const indicator = button.querySelector(".sort-indicator");
-    indicator.textContent = active
-      ? sortAscending
-        ? " \u25b2"
-        : " \u25bc"
-      : "";
-    button.closest("th").setAttribute(
-      "aria-sort",
-      active ? (sortAscending ? "ascending" : "descending") : "none"
-    );
-  });
-}
-
-/**
  * Re-orders all domain table rows in-place according to `sortField` and
- * `sortAscending`, then refreshes the sort indicator UI.
+ * `sortAscending`.
  */
 function sortRows() {
   const rows = Array.from(tbody.querySelectorAll("tr"));
@@ -112,7 +93,6 @@ function sortRows() {
   });
 
   rows.forEach((row) => tbody.appendChild(row));
-  updateSortIndicators();
 }
 
 /**
@@ -137,6 +117,34 @@ function formatDate(updatedAt) {
  */
 function keyToUrl(key) {
   return `https://${key}${key.endsWith("/") ? "" : "/"}`;
+}
+
+/**
+ * Populates a row's URL cell with a link: the dog-ear remainder when a
+ * dog-ear exists, otherwise a "/" fallback linking to the bare root of the
+ * domain key. Leaves the cell empty when `key` is empty (blank new rows).
+ * @param {HTMLTableCellElement} urlCell - The URL cell to fill.
+ * @param {string} key - Domain key for the row, or `""` for a blank new row.
+ * @param {string} [lastUrl] - Dog-eared URL, when present.
+ */
+function fillUrlCell(urlCell, key, lastUrl) {
+  urlCell.textContent = "";
+  if (!key) return;
+
+  const link = document.createElement("a");
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  if (lastUrl) {
+    link.href = lastUrl;
+    const prefix = `https://${key}`;
+    link.textContent = lastUrl.startsWith(prefix)
+      ? lastUrl.slice(prefix.length) || "/"
+      : "/";
+  } else {
+    link.href = keyToUrl(key);
+    link.textContent = "/";
+  }
+  urlCell.appendChild(link);
 }
 
 /**
@@ -208,7 +216,9 @@ function setInputValidity(input, valid) {
 
 /**
  * Appends a new row to the domain table for the given key and entry. Wires
- * up Delete and (when `key` is non-empty) Clear action buttons.
+ * up Delete and (when `key` is non-empty) Clear action buttons. Rows and
+ * cells carry explicit ARIA roles because the mobile card layout changes
+ * the display values of table elements.
  * @param {string} key - Domain key for the row, or `""` for a blank new row.
  * @param {{ lastUrl: string, updatedAt: number }} entry - Domain entry data.
  * @param {{ markAsDirty?: boolean }} [options]
@@ -216,11 +226,13 @@ function setInputValidity(input, valid) {
  */
 function addRow(key, entry, { markAsDirty = false } = {}) {
   const row = document.createElement("tr");
+  row.setAttribute("role", "row");
   row.dataset.originalKey = key || "";
   row.dataset.updatedAt = (entry && entry.updatedAt) || 0;
   row.dataset.cleared = "false";
 
   const domainCell = document.createElement("td");
+  domainCell.setAttribute("role", "cell");
   const domainInput = document.createElement("input");
   domainInput.type = "text";
   domainInput.value = key || "";
@@ -235,27 +247,19 @@ function addRow(key, entry, { markAsDirty = false } = {}) {
   row.appendChild(domainCell);
 
   const urlCell = document.createElement("td");
+  urlCell.setAttribute("role", "cell");
   urlCell.className = "url-cell";
-  if (entry && entry.lastUrl) {
-    const link = document.createElement("a");
-    link.href = entry.lastUrl;
-    const prefix = `https://${key}`;
-    const remainder = entry.lastUrl.startsWith(prefix)
-      ? entry.lastUrl.slice(prefix.length)
-      : "";
-    link.textContent = remainder || "/";
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    urlCell.appendChild(link);
-  }
+  fillUrlCell(urlCell, key, entry && entry.lastUrl);
   row.appendChild(urlCell);
 
   const updatedCell = document.createElement("td");
+  updatedCell.setAttribute("role", "cell");
   updatedCell.className = "updated-cell";
   updatedCell.textContent = formatDate(entry && entry.updatedAt);
   row.appendChild(updatedCell);
 
   const actionsCell = document.createElement("td");
+  actionsCell.setAttribute("role", "cell");
   actionsCell.className = "actions-cell";
 
   const deleteButton = document.createElement("button");
@@ -279,7 +283,7 @@ function addRow(key, entry, { markAsDirty = false } = {}) {
     clearButton.addEventListener("click", () => {
       row.dataset.updatedAt = "0";
       row.dataset.cleared = "true";
-      row.querySelector(".url-cell").textContent = "";
+      fillUrlCell(row.querySelector(".url-cell"), key);
       row.querySelector(".updated-cell").textContent = "";
       clearButton.disabled = true;
       markDirty();
@@ -466,16 +470,11 @@ async function importDomains(decoded, sourceLabel) {
   showStatus(`${sourceLabel} imported.${skippedMessage}${dirtyMessage}`);
 }
 
-document.querySelectorAll(".sort-btn").forEach((button) => {
-  button.addEventListener("click", () => {
-    if (sortField === button.dataset.field) {
-      sortAscending = !sortAscending;
-    } else {
-      sortField = button.dataset.field;
-      sortAscending = true;
-    }
-    sortRows();
-  });
+sortSelect.addEventListener("change", () => {
+  const [field, direction] = sortSelect.value.split("-");
+  sortField = field;
+  sortAscending = direction === "asc";
+  sortRows();
 });
 
 document.getElementById("add-row").addEventListener("click", () => {
