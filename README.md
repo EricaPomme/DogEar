@@ -99,7 +99,7 @@ Safari packaging/support is not yet verified in this repository.
 - `storage` stores the tracked hosts and saved URLs in `browser.storage.local` under `dogEarDomains`.
 - `tabs` updates a tab for a redirect, opens the options page, and cleans up tab state.
 - `webNavigation` observes top-level navigation, history-state, and fragment changes.
-- `<all_urls>` allows navigation observation across possible hosts; DogEar records URLs only for hosts you explicitly add.
+- No host permissions are requested; DogEar records URLs only for hosts you explicitly add.
 
 DogEar has no content scripts and makes no network requests of its own. Saved URLs remain in the browser profile unless you explicitly export or copy them.
 

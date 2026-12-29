@@ -12,6 +12,14 @@
 - [Version 1.1.0](#version-110---2026-08-23)
 - [Version 1.0.0](#version-100---2026-08-18)
 
+## Recent Changes
+
+### Changed
+
+- DogEar no longer requests any host permissions: the install prompt no
+  longer asks for access to all websites, while tracking, dog-ear
+  recording, and root redirects work unchanged.
+
 ## Version 1.5.0 - 2026-09-07
 
 ### Added - 1.5.0
