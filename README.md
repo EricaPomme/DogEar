@@ -44,7 +44,7 @@ The options page contains one row per tracked host:
 - **Open All** opens every tracked site in new background tabs.
 - **Delete** removes a host when the next save is completed.
 - **Clear** marks the saved URL for removal on the next save, so you can undo it before committing.
-- **Domain** and **Last update** headers sort the table.
+- A **Sort by** combo box orders the table: Site (A -> Z or Z -> A) or Last Visit (older -> newer or newer -> older). The table opens with the most recently visited site first.
 
 Host matching is exact after normalisation. Schemes and ports are not part of the stored host key, while only `http` and `https` page URLs are recorded. Renaming a host clears its old dog-ear because that URL belongs to the previous host.
 

@@ -17,8 +17,8 @@ const exportJson = document.getElementById("export-json");
 const sortSelect = document.getElementById("sort-select");
 const removedKeys = new Set();
 
-let sortField = "domain";
-let sortAscending = true;
+let sortField = "updated";
+let sortAscending = false;
 let dirty = false;
 let statusTimer = 0;
 let storageChangeRevision = 0;

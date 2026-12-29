@@ -19,6 +19,9 @@
 - DogEar no longer requests any host permissions: the install prompt no
   longer asks for access to all websites, while tracking, dog-ear
   recording, and root redirects work unchanged.
+- The options page now lists tracked sites most recently visited first:
+  the default table sort is Last Visit (Newer -> Older) instead of
+  Site (A -> Z).
 
 ## Version 1.5.0 - 2026-09-07
 
