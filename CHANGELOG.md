@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Version 1.5.1](#version-151---2026-12-29)
 - [Version 1.5.0](#version-150---2026-09-07)
 - [Version 1.4.0](#version-140---2026-08-26)
 - [Version 1.3.0](#version-130---2026-08-26)
@@ -12,9 +13,9 @@
 - [Version 1.1.0](#version-110---2026-08-23)
 - [Version 1.0.0](#version-100---2026-08-18)
 
-## Recent Changes
+## Version 1.5.1 - 2026-12-29
 
-### Changed
+### Changed - 1.5.1
 
 - DogEar no longer requests any host permissions: the install prompt no
   longer asks for access to all websites, while tracking, dog-ear
