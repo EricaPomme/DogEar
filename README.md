@@ -11,8 +11,8 @@ DogEar is a Manifest V3 WebExtension that gives each opted-in hostname a "dog-ea
   - [Manually edit a file export](#manually-edit-a-file-export)
 - [Browser compatibility](#browser-compatibility)
 - [Permissions and privacy](#permissions-and-privacy)
-- [Credits](#credits)
 - [Technical errata](#technical-errata)
+- [Credits](#credits)
 
 ## Features
 
@@ -26,9 +26,9 @@ DogEar is a Manifest V3 WebExtension that gives each opted-in hostname a "dog-ea
 
 ## How it works
 
-1. Right-click the DogEar toolbar icon and choose **Track this domain** or **Untrack this domain** for the current site.
+1. Right-click the DogEar toolbar icon and choose the Track/Untrack item for the current site: **Track this domain** on a bare root, **Track this Site** on a deeper page.
 2. Click the DogEar toolbar icon to open the options page.
-3. Add a hostname and select **Save**. Hostnames are normalised to lowercase; entering a URL keeps only its hostname.
+3. Add a site and select **Save**. Input is normalised to lowercase; entering a URL keeps its hostname and any path beyond the root.
 4. When a tracked host receives a top-level `http` or `https` navigation that is not its bare root, DogEar stores the full URL and the update time.
 5. When navigation to the tracked host's bare root begins, DogEar redirects to the saved URL, if one exists.
 
@@ -42,7 +42,7 @@ The options page contains one row per tracked host:
 - **Save** validates and normalises the table, then applies its changes to the latest stored state. Blank new rows are ignored; invalid or duplicate rows must be corrected before Save can complete.
 - **Discard Changes** reloads the last saved state.
 - **Open All** opens every tracked site in new background tabs.
-- **Delete** removes a host when the next save is completed.
+- **Del** removes a host when the next save is completed.
 - **Clear** marks the saved URL for removal on the next save, so you can undo it before committing.
 - A **Sort by** combo box orders the table: Site (A -> Z or Z -> A) or Last Visit (older -> newer or newer -> older). The table opens with the most recently visited site first.
 
@@ -97,8 +97,11 @@ Safari packaging/support is not yet verified in this repository.
 ## Permissions and privacy
 
 - `storage` stores the tracked hosts and saved URLs in `browser.storage.local` under `dogEarDomains`.
-- `tabs` updates a tab for a redirect, opens the options page, and cleans up tab state.
+- `tabs` updates a tab for a redirect, queries the active tab, and tracks tab state changes.
 - `webNavigation` observes top-level navigation, history-state, and fragment changes.
+- `bookmarks` creates and removes entries in the DogEar bookmarks folder.
+- `contextMenus` adds the Track/Untrack items to the toolbar icon's right-click menu.
+- The options page opens via `runtime.openOptionsPage()`, which needs no permission.
 - No host permissions are requested; DogEar records URLs only for hosts you explicitly add.
 
 DogEar has no content scripts and makes no network requests of its own. Saved URLs remain in the browser profile unless you explicitly export or copy them.
@@ -116,7 +119,7 @@ The slash is the delimiter between host and path. `parseKey()` in `dogear-storag
 
 ### Trailing-slash asymmetry
 
-Stored keys always end with a trailing slash for path entries (e.g. `"example.com/foo/bar/"`), but `URL.pathname` from the browser's URL constructor never includes a trailing slash (e.g. `/foo/bar`). Matching functions account for this by comparing the pathname against the key's path in three forms: with trailing slash, without trailing slash, and as a prefix for deeper paths.
+Stored keys always end with a trailing slash for path entries (e.g. `"example.com/foo/bar/"`), while `URL.pathname` keeps whatever trailing slash the URL itself carries, so both `/foo/bar` and `/foo/bar/` occur. Matching functions account for this by comparing the pathname against the key's path in three forms: with trailing slash, without trailing slash, and as a prefix for deeper paths.
 
 ## Credits
 

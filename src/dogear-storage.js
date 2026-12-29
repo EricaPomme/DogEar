@@ -66,7 +66,7 @@ function parseKey(key) {
 /**
  * Tests whether a URL's pathname matches a key's path prefix.
  * Handles trailing-slash asymmetry between stored keys (always slashed)
- * and URL pathnames (never slashed by the URL parser).
+ * and URL pathnames (which may or may not end with a slash).
  * @param {URL} url - Already-parsed URL object.
  * @param {string} keyPath - Key path with trailing slash already stripped.
  * @returns {boolean}
